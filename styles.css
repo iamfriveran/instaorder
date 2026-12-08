@@ -754,3 +754,7 @@ body[data-screen="historial"] { background: var(--cream); }
 .wa-promo-price { color: #E2007A; font-weight: 900; }
 .wa-promo-tag { display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 999px; background: #FDE4F1; color: #B0005F; font-weight: 800; font-size: 14px; }
 .wa-promo-mini { color: #E2007A; font-weight: 700; }
+
+/* ---- v1.5.4 Marcar orden como servida (mesero o Admin) ---- */
+.btn-served { display: block; width: 100%; margin: 6px 0 10px; min-height: 52px; font-weight: 800; }
+.btn-served small { font-weight: 600; opacity: .85; }

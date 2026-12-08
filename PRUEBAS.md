@@ -167,3 +167,11 @@ Causa: PedidosYa cambió "1Por" por "1x" y "Cliente" por "Customer"; el lector n
 ## v1.5.3 — Sólo imagen al cliente (27-nov-2026, modo demo)
 - ✅ En teléfono, "Compartir" envía únicamente la imagen (sin el texto debajo).
 - ✅ En computadora se descarga la imagen y se abre el chat wa.me/5939… sin mensaje escrito.
+
+## v1.5.4 — Marcar orden como servida (mesero o Admin) (07-dic-2026, modo demo usuarios)
+- ✅ Caso real: Carlos envía Mesa 05 y se va; cocina completa; la orden queda "Lista para servir".
+- ✅ Otro mesero sin rol Admin (Luis) NO ve el botón.
+- ✅ Admin (Francisco) ve en la mesa "✅ Marcar #1001 como SERVIDA (mesero: Carlos)" y en Mis pedidos la sección "🛡️ Listos de otros meseros (Admin)".
+- ✅ Confirmación indica que se cierra a nombre del Admin; la orden pasa al historial (acknowledgedBy = Francisco) y la Mesa 05 vuelve a Disponible.
+- ✅ El mesero dueño también puede marcarla servida desde la mesa o Mis pedidos (además de la alerta).
+- ✅ No requiere cambiar reglas de Firebase (ya permitían al Admin).

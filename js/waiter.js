@@ -263,8 +263,11 @@ function renderTableInfo() {
   const el = $("#table-info", root);
   if (!el) return;
   const orders = state.activeOrders.filter((o) => !isExternal(o) && o.tableNumber === ui.table);
+  const me = getWaiter();
+  const servable = orders.filter((o) => canMarkServed(o, me));
   el.innerHTML = orders.length ? `<div class="table-active">Esta mesa tiene ${orders.length} orden(es) activa(s): ${orders.map((o) =>
-    `<span class="mini-chip ${ORDER_STATUS[o.status]?.cls}">${esc(orderLabel(o))} · ${ORDER_STATUS[o.status]?.label}</span>`).join(" ")}</div>` : "";
+    `<span class="mini-chip ${ORDER_STATUS[o.status]?.cls}">${esc(orderLabel(o))} · ${ORDER_STATUS[o.status]?.label}</span>`).join(" ")}</div>
+    ${servable.map((o) => `<button class="btn btn-success btn-served" data-action="mark-served" data-id="${esc(o.orderId)}">✅ Marcar ${esc(orderLabel(o))} como SERVIDA${o.waiterId !== me?.id ? ` <small>(mesero: ${esc(o.waiterName || "?")})</small>` : ""}</button>`).join("")}` : "";
 }
 
 function renderCats() {
@@ -608,16 +611,47 @@ function renderMyOrders() {
       <div class="mo-items">${o.items.map((i) => `${i.quantity}× ${esc(i.productName)}${i.notes ? ` <em>(${esc(i.notes)})</em>` : ""}`).join(" · ") || "(sólo nota)"}</div>
       <div class="mo-meta">Enviada ${fmtTime(o.sentAt)} · hace <span data-since="${o.sentAt || ""}"></span></div>
       ${o.status !== "COMPLETED" && !isExternal(o) ? `<button class="btn btn-sm btn-ghost" data-action="correct" data-id="${esc(o.orderId)}">✏️ Enviar corrección</button>` : ""}
+      ${canMarkServed(o, w) ? `<button class="btn btn-sm btn-success" data-action="mark-served" data-id="${esc(o.orderId)}">${isExternal(o) ? "✅ Confirmar despacho" : "✅ Marcar como servida"}</button>` : ""}
+      ${o.waiterId !== w.id ? `<div class="mo-meta">Mesero: <b>${esc(o.waiterName || "?")}</b></div>` : ""}
     </div>`;
   };
   const activeMine = mine.filter((o) => o.status !== "COMPLETED");
   const readyMine = mine.filter((o) => o.status === "COMPLETED");
   html += `<h3 class="sec">🍳 Órdenes activas</h3>` + (activeMine.map(card).join("") || `<p class="empty small">No tienes órdenes en cocina.</p>`);
   html += `<h3 class="sec">🟢 Pedidos listos (alerta pendiente)</h3>` + (readyMine.map(card).join("") || `<p class="empty small">Ninguno.</p>`);
+  if (can("admin")) {
+    const others = state.activeOrders.filter((o) => !isExternal(o) && o.status === "COMPLETED" && o.waiterId !== w.id)
+      .sort((a, b) => (a.completedAt || 0) - (b.completedAt || 0));
+    if (others.length) html += `<h3 class="sec">🛡️ Listos de otros meseros (Admin)</h3>` + others.map(card).join("");
+  }
   html += `<button class="btn btn-ghost btn-lg ext-hist" data-action="nav-hist">📚 Ver historial (órdenes terminadas)</button>`;
   setHtml(el, html);
   const nav = $(".bottom-nav", root);
   if (nav && nav.outerHTML !== bottomNav("orders")) nav.outerHTML = bottomNav("orders");
+}
+
+/** Puede cerrar (marcar servida) una orden lista: su mesero, o un Admin para cualquier orden. */
+function canMarkServed(o, me) {
+  if (!o || o.status !== "COMPLETED" || o.active === false) return false;
+  if (isExternal(o)) return can("waiter");
+  return o.waiterId === me?.id || can("admin");
+}
+
+async function markServed(orderId) {
+  const o = state.activeOrders.find((x) => x.orderId === orderId);
+  const me = getWaiter();
+  if (!o || !canMarkServed(o, me)) return;
+  const other = !isExternal(o) && o.waiterId !== me?.id;
+  const ok = await confirmDialog(isExternal(o) ? `¿Confirmar despacho de ${orderTitle(o)}?` : `¿Marcar ${orderLabel(o)} (Mesa ${tableLabel(o.tableNumber)}) como SERVIDA?`,
+    other ? `Esta orden es de ${o.waiterName || "otro mesero"}. Se cerrará a nombre de ${me?.name || "Admin"} (Admin) y pasará al historial.` : "La orden se cierra y pasa al historial.",
+    "Sí, marcar", "primary");
+  if (!ok) return;
+  try {
+    await dataService.acknowledgeNotification(o, me);
+    toast(isExternal(o) ? `${orderTitle(o)}: despacho confirmado` : `Mesa ${tableLabel(o.tableNumber)}: ${orderLabel(o)} servida`, "success");
+  } catch {
+    toast("Sin conexión: no se pudo registrar. Intenta de nuevo.", "error", 4000);
+  }
 }
 
 async function startCorrection(orderId) {
@@ -695,6 +729,7 @@ async function onClick(e) {
     case "send": sendDraft(b); break;
     case "retry": processOutbox(); break;
     case "correct": startCorrection(b.dataset.id); break;
+    case "mark-served": markServed(b.dataset.id); break;
     case "drinks-served": removeDrinks(b.dataset.id); toast("Bebidas marcadas como servidas", "success"); renderMyOrders(); break;
   }
 }

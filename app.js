@@ -29,7 +29,7 @@ import { WhatsAppScreen } from "./js/whatsapp.js";
 import { showLogin, watchMyProfile } from "./js/auth.js";
 import { initInstall, installButtonHtml, startInstall, onInstallChange, HelpScreen } from "./js/install.js";
 
-export const APP_VERSION = "1.5.3";
+export const APP_VERSION = "1.5.4";
 
 /* ------------------------------------------------------------------ */
 /* Pantalla de inicio                                                  */
