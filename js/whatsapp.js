@@ -24,30 +24,54 @@ import { submitOrder } from "./outbox.js";
 import { getWaiter, deviceId } from "./store.js";
 import { productStatus, checkItems, blockedDialog, optionalNote } from "./availability.js";
 import { $, esc, toast, confirmDialog, fmtTime } from "./ui.js";
+import { PROMOS, promoFor, priceFor as _priceFor, basePrice as _basePrice, todayPromoId, restaurantDayKey, syncDraftPromo, promoChipsHtml } from "./promos.js";
+
+export { PROMOS };
 
 const DRAFT_KEY = "instaorder.waDraft";
 const LAST_KEY = "instaorder.waLast";
 const money = (n) => "$" + (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-/* ---------- Promociones del día (sólo WhatsApp) ----------
- * Precio especial únicamente para los productos listados (por id del catálogo).
+/* ---------- Promociones del día ----------
+ * Reglas, productos y zona horaria en js/promos.js (fuente única, compartida con mesa).
  */
-export const PROMOS = {
-  mon: { label: "Lunes de Quesadilla", short: "Lunes", icon: "🧀", price: 2,
-    ids: ["p-quesadilla-queso", "p-quesadilla-res", "p-quesadilla-pollo", "p-quesadilla-pastor", "p-quesadilla-campechano"] },
-  tue: { label: "Martes de Burritos", short: "Martes", icon: "🌯", price: 2,
-    ids: ["p-burrito-clasico-res", "p-burrito-clasico-pollo", "p-burrito-clasico-pastor"] },
-  wed: { label: "Miércoles de Tacos", short: "Miércoles", icon: "🌮", price: 1,
-    ids: ["p-taco-carne-de-res", "p-taco-pollo", "p-taco-al-pastor"] },
-};
-const todayPromo = () => ({ 1: "mon", 2: "tue", 3: "wed" })[new Date().getDay()] || "";
-const basePrice = (pid) => { const p = state.catalog.products.find((x) => x.id === pid); return typeof p?.referencePrice === "number" ? p.referencePrice : 0; };
-const promoFor = (pid, day) => (PROMOS[day] && PROMOS[day].ids.includes(pid) ? PROMOS[day] : null);
-export const priceFor = (pid, day) => (promoFor(pid, day) ? promoFor(pid, day).price : basePrice(pid));
-/** Recalcula el precio de cada línea según la promo elegida. */
+const basePrice = (pid) => _basePrice(pid) ?? 0;
+const priceFor = (pid, day) => _priceFor(pid, day) ?? 0;
+/** Recalcula el precio de cada línea según la promo elegida. Devuelve true si algún precio cambió. */
 function repriceAll(d) {
-  for (const i of d.items) { i.basePrice = basePrice(i.productId); i.unitPrice = priceFor(i.productId, d.promoDay); i.promo = !!promoFor(i.productId, d.promoDay); }
+  let changed = false;
+  for (const i of d.items) {
+    const np = priceFor(i.productId, d.promoDay);
+    if (np !== i.unitPrice) changed = true;
+    i.basePrice = basePrice(i.productId); i.unitPrice = np; i.promo = !!promoFor(i.productId, d.promoDay);
+  }
+  return changed;
+}
+/**
+ * Comprueba la promo del día (al entrar, al crear, al volver de segundo plano,
+ * al cambiar el día y antes de enviar). Devuelve {changed, before, after}.
+ */
+function refreshPromo() {
+  const d = getDraft();
+  if (!d) return { changed: false };
+  const before = totals(d).total;
+  const switched = syncDraftPromo(d);
+  const priced = repriceAll(d);
+  saveDraft(d);
+  const after = totals(d).total;
+  if (switched || priced) {
+    const p = PROMOS[d.promoDay];
+    toast(`Promoción actualizada: ${p ? `${p.icon} ${p.label}` : "Sin promo"}${before !== after ? ` · total ${money(before)} → ${money(after)}` : ""}`, "info", 5000);
+  }
+  return { changed: switched || priced, before, after };
+}
+function onPromoDay() {
+  if (!root) return;
+  const r = refreshPromo();
+  if (!r.changed) return;
+  if (view === "builder") { renderPromos(); renderProducts(); renderBar(); }
+  else if (view === "summary") renderSummary();
 }
 
 let root = null;
@@ -59,7 +83,8 @@ let sending = false;
 
 function emptyDraft() {
   return { phone: "", customerName: "", preparationMinutes: 20, receivedAt: Date.now(), items: [], generalNotes: "",
-    extraCharge: 0, extraLabel: "Envío", disposablesCharge: 0, disposablesLabel: "Desechables", totalText: "", totalTextCustom: false, promoDay: todayPromo() };
+    extraCharge: 0, extraLabel: "Envío", disposablesCharge: 0, disposablesLabel: "Desechables", totalText: "", totalTextCustom: false,
+    promoDay: todayPromoId(), promoDate: restaurantDayKey(), promoManual: false };
 }
 const getDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || null; } catch { return null; } };
 const saveDraft = (d) => localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -88,6 +113,9 @@ export const WhatsAppScreen = {
     root = el;
     root.addEventListener("click", onClick);
     root.addEventListener("input", onInput);
+    window.addEventListener("instaorder:promoday", onPromoDay);
+    document.addEventListener("visibilitychange", onVisible);
+    refreshPromo(); // al entrar: promo del día en Ecuador
     const [a] = params;
     if (a === "nuevo") mountBuilder();
     else if (a === "resumen") mountSummary();
@@ -107,9 +135,13 @@ export const WhatsAppScreen = {
   unmount() {
     root?.removeEventListener("click", onClick);
     root?.removeEventListener("input", onInput);
+    window.removeEventListener("instaorder:promoday", onPromoDay);
+    document.removeEventListener("visibilitychange", onVisible);
     root = null; view = null;
   },
 };
+
+function onVisible() { if (!document.hidden) onPromoDay(); }
 
 const header = (back) => appHeader({ subtitle: "Pedidos por WhatsApp", back }) + demoNotice();
 
@@ -174,10 +206,7 @@ function mountBuilder() {
 function renderPromos() {
   const el = $("#w-promos", root); if (!el) return;
   const d = draft();
-  const today = todayPromo();
-  el.innerHTML = `<button class="wa-pchip ${!d.promoDay ? "on" : ""}" data-action="w-promo" data-day="">Sin promo</button>` +
-    Object.entries(PROMOS).map(([k, p]) => `<button class="wa-pchip ${d.promoDay === k ? "on" : ""}" data-action="w-promo" data-day="${k}">
-      <span>${p.icon} ${p.short}${k === today ? " · hoy" : ""}</span><small>${esc(p.label.replace(/^\S+ de /, ""))} a ${money(p.price)}</small></button>`).join("");
+  el.innerHTML = promoChipsHtml(d.promoDay || "", { action: "w-promo", lockOthers: false, money });
 }
 
 function renderTarget() {
@@ -472,6 +501,13 @@ async function sendToKitchen(btn) {
   const d = draft();
   if (!d.customerName.trim() && !d.phone.trim()) return toast("Escribe el nombre o el celular del cliente", "error");
   if (!d.items.length) return toast("Agrega al menos un producto", "error");
+  // Antes de confirmar: la promo del día pudo cambiar (pasó la medianoche, app abierta desde ayer).
+  const pr = refreshPromo();
+  if (pr.changed) {
+    renderSummary();
+    await confirmDialog("Cambiaron los precios", `La promoción del día cambió. Total anterior ${money(pr.before)} → nuevo total ${money(pr.after)}.\nRevisa el pedido y vuelve a tocar ENVIAR.`, "Entendido", "primary");
+    return;
+  }
   const pre = checkItems(d.items);
   if (pre.blocked.length) {
     if ((await blockedDialog(pre.blocked)) === "remove") {
@@ -535,7 +571,13 @@ async function onClick(e) {
     case "w-min": { const d = draft(); d.preparationMinutes = Math.max(5, Math.min(180, (d.preparationMinutes || 0) + Number(b.dataset.d))); saveDraft(d);
       const inp = $("[data-w=preparationMinutes]", root); if (inp) inp.value = d.preparationMinutes; renderTarget(); break; }
     case "w-cat": ui.category = b.dataset.id; ui.search = ""; { const s = $("[data-w=search]", root); if (s) s.value = ""; } renderCats(); renderProducts(); break;
-    case "w-promo": { const d = draft(); d.promoDay = b.dataset.day || ""; repriceAll(d); saveDraft(d); renderPromos(); renderProducts(); renderBar();
+    case "w-promo": {
+      const day = b.dataset.day || "";
+      const today = todayPromoId();
+      // Selección manual de otro día (opción ya existente en WhatsApp): requiere confirmación para evitar errores.
+      if (day && day !== today && !(await confirmDialog(`${PROMOS[day].icon} ${PROMOS[day].label} no corresponde a hoy`,
+        `Hoy en Ecuador corresponde: ${PROMOS[today] ? PROMOS[today].label : "Sin promo"}.\n¿Aplicar igualmente la promoción de ${PROMOS[day].short.toLowerCase()} a este pedido?`, "Sí, aplicar", "danger"))) return;
+      const d = draft(); d.promoDay = day; d.promoDate = restaurantDayKey(); d.promoManual = day !== today; repriceAll(d); saveDraft(d); renderPromos(); renderProducts(); renderBar();
       const p = PROMOS[d.promoDay]; toast(p ? `${p.icon} ${p.label}: ${money(p.price)} aplicado` : "Precios normales", "info"); break; }
     case "w-add": changeQty(b.dataset.pid, +1); break;
     case "w-dec": changeQty(b.dataset.pid, -1); break;

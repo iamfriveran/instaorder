@@ -758,3 +758,15 @@ body[data-screen="historial"] { background: var(--cream); }
 /* ---- v1.5.4 Marcar orden como servida (mesero o Admin) ---- */
 .btn-served { display: block; width: 100%; margin: 6px 0 10px; min-height: 52px; font-weight: 800; }
 .btn-served small { font-weight: 600; opacity: .85; }
+
+/* ---- v1.6.0 Promoción del día automática (mesa + WhatsApp) ---- */
+.wa-promo-chips, .promo-mesa .wa-promo-chips { grid-template-columns: repeat(2, 1fr) !important; }
+.wa-pchip:disabled { opacity: .45; cursor: not-allowed; background: #f3f1f6; }
+.wa-pchip.on { box-shadow: 0 0 0 3px rgba(31,170,89,.25); }
+.promo-mesa { margin: 4px 0 10px; }
+.p-was { text-decoration: line-through; opacity: .55; }
+.p-promo, .wa-promo-price { color: #fff !important; background: var(--wa, #1faa59) !important; font-weight: 900; padding: 1px 8px; border-radius: 999px; }
+.wa-promo-mini { color: var(--wa-dark, #128c4a); }
+.line-promo { font-size: .82rem; font-weight: 800; color: var(--wa-dark, #128c4a); margin-top: 2px; }
+.line-promo s { font-weight: 500; opacity: .6; margin-left: 4px; }
+.wa-promo-tag { background: var(--wa-50, #e3f7ec); color: var(--wa-dark, #128c4a); }

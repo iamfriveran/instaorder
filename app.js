@@ -26,10 +26,11 @@ import { SettingsScreen } from "./js/settings.js";
 import { ExternalScreen } from "./js/external.js";
 import { IngredientsScreen } from "./js/availability.js";
 import { WhatsAppScreen } from "./js/whatsapp.js";
+import { startPromoWatcher } from "./js/promos.js";
 import { showLogin, watchMyProfile } from "./js/auth.js";
 import { initInstall, installButtonHtml, startInstall, onInstallChange, HelpScreen } from "./js/install.js";
 
-export const APP_VERSION = "1.5.4";
+export const APP_VERSION = "1.6.0";
 
 /* ------------------------------------------------------------------ */
 /* Pantalla de inicio                                                  */
@@ -304,6 +305,7 @@ async function boot() {
   });
   startRouter($("#app"));
   startWaiterAlerts();
+  startPromoWatcher(); // promo del día según America/Guayaquil
   updateConnBanner();
   processOutbox();
 }

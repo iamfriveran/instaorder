@@ -175,3 +175,17 @@ Causa: PedidosYa cambió "1Por" por "1x" y "Cliente" por "Customer"; el lector n
 - ✅ Confirmación indica que se cierra a nombre del Admin; la orden pasa al historial (acknowledgedBy = Francisco) y la Mesa 05 vuelve a Disponible.
 - ✅ El mesero dueño también puede marcarla servida desde la mesa o Mis pedidos (además de la alerta).
 - ✅ No requiere cambiar reglas de Firebase (ya permitían al Admin).
+
+## v1.6.0 — Promoción del día automática en mesa y WhatsApp (17-dic-2026, modo demo, reloj simulado)
+- ✅ Lunes 14, Martes 15, Miércoles 16 (dic-2026): mesa y WhatsApp seleccionan solos Lunes/Martes/Miércoles en verde.
+- ✅ Jueves a domingo (17–20): Sin promo seleccionado en ambos módulos.
+- ✅ Precio promo sólo en los 9 ids elegibles; Quesadilla Queso/Campechano/Birria/Full, Burritos Gratinados/Birria, Taco Birria/Campechano/Full y Taco Bowl mantienen precio normal (todos los días).
+- ✅ Mesa: promos de otros días bloqueadas (🔒). WhatsApp: elegir otro día pide confirmación; "Cancelar" mantiene la de hoy.
+- ✅ Mesa miércoles: resumen muestra "Miércoles de Tacos" y "Promo $1.00"; no se agregan totales; orden guardada con Taco Pollo $1 y Taco Birria $2.75.
+- ✅ Agotado RES el miércoles: Taco Carne de Res bloqueado ("Producto no disponible"), Taco Pollo sigue a $1.00; al restablecer RES vuelve a $1.00.
+- ✅ Historial al día siguiente: precios guardados sin cambios.
+- ✅ App abierta martes 23:59:30 → a medianoche cambia sola a Miércoles y avisa que el burrito vuelve a $3.75.
+- ✅ Pedido sin enviar de ayer: al tocar ENVIAR aparece "Cambió la promoción del día" con el cambio de precio; no se envía hasta volver a tocar ENVIAR.
+- ✅ Teléfono con zona Asia/Tokyo (jueves local) usa el miércoles de Ecuador.
+- ✅ Regresión: 37/37, WhatsApp, desechables, solo imagen, marcar servida, bebidas, atajo 🏠, PedidosYa/OCR (#148 sin cambios), ingredientes.
+- [ ] Verificar en teléfonos reales (Android/iPhone) tras publicar.

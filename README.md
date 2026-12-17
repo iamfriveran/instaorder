@@ -621,11 +621,17 @@ Versión 1.5.0. **Pedidos externos** ahora tiene dos opciones:
 1. **Realtime Database › Rules**: pega el nuevo `database.rules.json` › **Publish** (permite celular y montos en pedidos de WhatsApp).
 2. Sube los archivos a GitHub.
 
-### 19.1 Promoción del día (sólo WhatsApp)
-En "Ingreso manual" de WhatsApp elige **Sin promo / Lunes / Martes / Miércoles**. El día actual queda preseleccionado.
-- Lunes de Quesadilla $2: Quesadilla Queso, Res, Pollo, Pastor, Campechano.
-- Martes de Burritos $2: Burrito Clásico Res, Pollo, Pastor.
-- Miércoles de Tacos $1: Taco Carne de Res, Pollo, Al Pastor.
+### 19.1 Promoción del día (Pedidos en mesa y WhatsApp)
+Se selecciona SOLA según el día en Ecuador (zona America/Guayaquil, aunque el teléfono esté en otra zona):
+- Lunes de Quesadilla $2.00: Quesadilla Res, Pollo, Pastor (`p-quesadilla-res`, `p-quesadilla-pollo`, `p-quesadilla-pastor`).
+- Martes de Burritos $2.00: Burrito Clásico Res, Pollo, Pastor (`p-burrito-clasico-res`, `-pollo`, `-pastor`).
+- Miércoles de Tacos $1.00: Taco Carne de Res, Pollo, Al Pastor (`p-taco-carne-de-res`, `p-taco-pollo`, `p-taco-al-pastor`).
+- Jueves a domingo: Sin promo.
+En mesa sólo se puede elegir la promo de hoy o "Sin promo" (las de otros días aparecen con 🔒). En WhatsApp se conserva la opción de elegir otro día, pero pide confirmación.
+Se revisa al abrir la app, al entrar a cada módulo, al volver de segundo plano, cada 30 s (cambio de día) y antes de enviar; si cambió, avisa los precios antes de enviar.
+Los pedidos ya enviados guardan el precio con el que se enviaron. PedidosYa no usa promociones. Agotado tiene prioridad sobre la promo.
+**Para cambiar productos o precios de una promo: editar sólo `js/promos.js`.**
+
 ### 19.2 Envío y desechables
 En el resumen hay dos cargos opcionales: **Envío** y **Desechables** (nombre y monto editables). Ambos se suman al total y aparecen en la imagen del cliente; en el historial se guardan juntos como cargo extra.
 

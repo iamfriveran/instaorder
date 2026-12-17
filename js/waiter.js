@@ -26,6 +26,7 @@ import {
 } from "./store.js";
 import { playAlert, vibrate } from "./sound.js";
 import { productStatus, checkItems, blockedDialog, optionalNote, productById } from "./availability.js";
+import { PROMOS, promoFor, priceFor, basePrice, todayPromoId, restaurantDayKey, syncDraftPromo, promoChipsHtml } from "./promos.js";
 import {
   $, $$, esc, toast, dialog, confirmDialog, tableLabel, fmtRefPrice, fmtTime, orderLabel,
   isExternal, orderTitle, PLATFORM_LABELS,
@@ -98,6 +99,8 @@ export const WaiterScreen = {
     root = el;
     root.addEventListener("click", onClick);
     root.addEventListener("input", onInput);
+    window.addEventListener("instaorder:promoday", onPromoDay);
+    document.addEventListener("visibilitychange", onPromoVisible);
     route(params);
   },
   update(params) {
@@ -118,10 +121,77 @@ export const WaiterScreen = {
   unmount() {
     root?.removeEventListener("click", onClick);
     root?.removeEventListener("input", onInput);
+    window.removeEventListener("instaorder:promoday", onPromoDay);
+    document.removeEventListener("visibilitychange", onPromoVisible);
     root = null;
     view = null;
   },
 };
+
+/* ---------- Promoción del día (reglas en js/promos.js, compartidas con WhatsApp) ---------- */
+
+const money2 = (n) => "$" + (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
+
+/** Precio referencial que corresponde a una línea con la promo del borrador. */
+const linePrice = (pid, promoDay) => priceFor(pid, promoDay);
+
+/**
+ * Pone el borrador de la mesa en la promo de HOY (Ecuador) y actualiza los precios
+ * referenciales de sus líneas. Devuelve la lista de cambios de precio.
+ */
+function ensurePromo(table) {
+  const saved = getDraft(table);
+  const d = saved || draftFor(table);
+  const switched = syncDraftPromo(d);
+  const changes = [];
+  for (const it of d.items || []) {
+    if (isDrink(it)) continue;
+    const np = linePrice(it.productId, d.promoDay);
+    if (typeof np === "number" && np !== it.referencePrice) {
+      changes.push({ name: it.productName, from: it.referencePrice, to: np });
+      it.referencePrice = np;
+    }
+    it.promo = !!promoFor(it.productId, d.promoDay);
+  }
+  if (saved && (switched || changes.length)) saveDraft(table, d);
+  return { d, switched, changes };
+}
+
+function promoChangeText(r) {
+  const p = PROMOS[r.d.promoDay];
+  return `Promoción de hoy: ${p ? `${p.icon} ${p.label}` : "Sin promo"}`
+    + (r.changes.length ? "\n" + r.changes.map((c) => `• ${c.name}: ${c.from == null ? "—" : money2(c.from)} → ${money2(c.to)}`).join("\n") : "");
+}
+
+function onPromoDay() {
+  if (!root || ui.table == null || (view !== "builder" && view !== "summary")) return;
+  const r = ensurePromo(ui.table);
+  if (!r.switched && !r.changes.length) return;
+  toast(promoChangeText(r).replace(/\n/g, " · "), "info", 6000);
+  if (view === "builder") { renderPromos(); renderProducts(); }
+  else renderLines();
+}
+function onPromoVisible() { if (!document.hidden) onPromoDay(); }
+
+function renderPromos() {
+  const el = $("#promo-chips", root);
+  if (!el) return;
+  const d = draftFor(ui.table);
+  // En mesa sólo se puede elegir la promo de HOY o "Sin promo"; las de otros días quedan bloqueadas.
+  el.innerHTML = promoChipsHtml(d.promoDay || "", { action: "promo", lockOthers: true, money: money2 });
+}
+
+function selectPromo(day) {
+  const today = todayPromoId();
+  if (day && day !== today) { toast(`${PROMOS[day].label} sólo se aplica los ${PROMOS[day].short.toLowerCase()}`, "error"); return; }
+  const d = draftFor(ui.table);
+  d.promoDay = day; d.promoDate = restaurantDayKey(); d.promoManual = day !== today;
+  saveDraft(ui.table, d);
+  ensurePromo(ui.table);
+  renderPromos(); renderProducts();
+  const p = PROMOS[day];
+  toast(p ? `${p.icon} ${p.label}: ${money2(p.price)}` : "Sin promo: precios normales", "info");
+}
 
 function route(params) {
   const waiter = getWaiter();
@@ -224,7 +294,8 @@ function renderTables() {
 /* ---------- 3. Crear orden ---------- */
 
 function draftFor(table) {
-  return getDraft(table) || { items: [], generalNotes: "", waiterId: getWaiter().id };
+  return getDraft(table) || { items: [], generalNotes: "", waiterId: getWaiter().id,
+    promoDay: todayPromoId(), promoDate: restaurantDayKey(), promoManual: false };
 }
 
 function mountBuilder(table) {
@@ -235,7 +306,9 @@ function mountBuilder(table) {
   ui.search = "";
   ui.catalogRef = state.catalog;
   ui.ingRef = state.ingredients;
-  const d = draftFor(table);
+  const pr = ensurePromo(table);
+  const d = pr.d;
+  if (pr.changes.length) toast(promoChangeText(pr).replace(/\n/g, " · "), "info", 6000);
   root.innerHTML = `${waiterHeader("nav-tables")}
   <main class="screen builder">
     <div class="builder-top">
@@ -245,6 +318,10 @@ function mountBuilder(table) {
       </div>
       ${d.correctionOf ? `<div class="correction-banner">✏️ CORRECCIÓN de la orden ${esc(d.correctionOf.orderNumber ? "#" + d.correctionOf.orderNumber : d.correctionOf.orderId)} — explica el cambio en la nota general</div>` : ""}
       <div id="table-info"></div>
+      <div class="wa-promo promo-mesa">
+        <span class="x-lbl">PROMOCIÓN DEL DÍA</span>
+        <div class="wa-promo-chips" id="promo-chips"></div>
+      </div>
       <div class="search-wrap">
         <input class="field search" type="search" placeholder="🔎 Buscar producto…" data-input="search" autocomplete="off">
       </div>
@@ -254,6 +331,7 @@ function mountBuilder(table) {
   </main>
   <div class="order-bar" id="order-bar"></div>`;
   renderTableInfo();
+  renderPromos();
   renderCats();
   renderProducts();
   renderOrderBar();
@@ -305,7 +383,9 @@ function renderProducts() {
         <span class="p-name">${esc(p.name)}</span>
         ${p.description ? `<span class="p-desc">${esc(p.description)}</span>` : ""}
         <span class="p-meta"><span class="p-cat">${esc(cat?.icon || "")} ${esc(cat?.name || "")}</span>
-        ${typeof p.referencePrice === "number" ? `<span class="p-price" title="Precio referencial">Ref. ${fmtRefPrice(p.referencePrice)}</span>` : ""}</span>
+        ${promoFor(p.id, d.promoDay) && typeof p.referencePrice === "number"
+          ? `<span class="p-price p-was" title="Precio normal">Ref. ${fmtRefPrice(p.referencePrice)}</span><span class="p-price p-promo" title="${esc(promoFor(p.id, d.promoDay).label)}">🎉 ${fmtRefPrice(promoFor(p.id, d.promoDay).price)}</span>`
+          : typeof p.referencePrice === "number" ? `<span class="p-price" title="Precio referencial">Ref. ${fmtRefPrice(p.referencePrice)}</span>` : ""}</span>
         ${!st.available ? `<span class="p-unavail">🔴 Producto no disponible · Agotado: ${esc(st.missing.join(", "))}</span>` : ""}
         ${st.available && st.choiceLimited.length ? `<span class="p-limited">⚠️ Sin ${esc(st.choiceLimited.join(", "))}: elige otra opción</span>` : ""}
         ${st.available && st.optionalMissing.length ? `<span class="p-limited">⚠️ Sin ${esc(st.optionalMissing.join(", ").toLowerCase())} (agotado)</span>` : ""}
@@ -340,7 +420,8 @@ function changeQty(productId, delta) {
     if (line) line.quantity += 1;
     else d.items.push({
       productId: p.id, productName: p.name, category: categoryById(p.categoryId)?.name || "",
-      referencePrice: p.referencePrice ?? null, quantity: 1, notes: "",
+      referencePrice: isDrink({ productId: p.id, category: categoryById(p.categoryId)?.name || "" }) ? (p.referencePrice ?? null) : (linePrice(p.id, d.promoDay) ?? null),
+      promo: !!promoFor(p.id, d.promoDay), quantity: 1, notes: "",
     });
   } else {
     const lines = d.items.filter((i) => i.productId === productId);
@@ -360,7 +441,9 @@ function changeQty(productId, delta) {
 function mountSummary(table) {
   view = "summary";
   ui.table = table;
-  const d = draftFor(table);
+  const pr = ensurePromo(table);
+  const d = pr.d;
+  if (pr.changes.length) toast(promoChangeText(pr).replace(/\n/g, " · "), "info", 6000);
   if (!d.items.length && !d.correctionOf) { go(`mesero/mesa/${table}`, { replace: true }); return; }
   root.innerHTML = `${waiterHeader(`back-builder`)}
   <main class="screen summary">
@@ -368,6 +451,7 @@ function mountSummary(table) {
       <div class="ticket-head">
         <div class="tk-table">MESA ${tableLabel(table)}</div>
         <div class="tk-waiter">MESERO: <b>${esc(getWaiter().name)}</b></div>
+        ${PROMOS[d.promoDay] ? `<div class="wa-promo-tag">${PROMOS[d.promoDay].icon} ${esc(PROMOS[d.promoDay].label)} · ${money2(PROMOS[d.promoDay].price)}</div>` : ""}
         ${d.correctionOf ? `<div class="correction-banner">✏️ CORRECCIÓN de la orden ${esc(d.correctionOf.orderNumber ? "#" + d.correctionOf.orderNumber : d.correctionOf.orderId)}</div>` : ""}
       </div>
       <div id="sum-lines"></div>
@@ -407,6 +491,7 @@ function renderLines() {
         <div class="line-qty">${it.quantity} ×</div>
         <div class="line-name">${esc(it.productName)}
           ${lineDesc(it) ? `<div class="line-desc">${esc(lineDesc(it))}</div>` : ""}
+          ${promoFor(it.productId, d.promoDay) && !isDrink(it) ? `<div class="line-promo">🎉 Promo ${fmtRefPrice(promoFor(it.productId, d.promoDay).price)} c/u <s>Ref. ${fmtRefPrice(basePrice(it.productId))}</s></div>` : ""}
           ${it.notes ? `<div class="line-note">📝 ${esc(it.notes)}</div>` : ""}</div>
         <div class="line-ctl">
           <button class="qbtn sm" data-action="ldec" data-i="${i}" aria-label="Quitar uno">−</button>
@@ -446,6 +531,13 @@ async function sendDraft(btn) {
   const d = draftFor(table);
   if (!d.items.length && !d.correctionOf) return toast("Agrega al menos un producto", "error");
   if (d.correctionOf && !d.generalNotes.trim()) return toast("Describe la corrección en la nota general", "error");
+  // Antes de confirmar: la promo del día pudo cambiar (medianoche, app abierta desde ayer).
+  const pr = ensurePromo(table);
+  if (pr.switched || pr.changes.length) {
+    renderLines();
+    await confirmDialog("Cambió la promoción del día", promoChangeText(pr) + "\n\nRevisa el pedido y vuelve a tocar ENVIAR.", "Entendido", "primary");
+    return;
+  }
   // Validación de disponibilidad con el estado ACTUAL (aunque el carrito se abrió antes).
   const pre = checkItems(d.items);
   if (pre.blocked.length) { await resolveBlocked(table, pre.blocked); return; }
@@ -730,6 +822,7 @@ async function onClick(e) {
     case "retry": processOutbox(); break;
     case "correct": startCorrection(b.dataset.id); break;
     case "mark-served": markServed(b.dataset.id); break;
+    case "promo": selectPromo(b.dataset.day || ""); break;
     case "drinks-served": removeDrinks(b.dataset.id); toast("Bebidas marcadas como servidas", "success"); renderMyOrders(); break;
   }
 }
