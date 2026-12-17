@@ -803,3 +803,9 @@ body[data-screen="historial"] { background: var(--cream); }
 .auth-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .auth-actions .btn { min-height: 52px; font-weight: 900; }
 .h-promo-exc { color: #8a6500; font-weight: 700; }
+
+/* ---- v1.7.1 Botón AUTORIZACIONES legible (fondo oscuro) ---- */
+.mode-auth { background: linear-gradient(135deg, #2E2A3D, #15111F); color: #fff; }
+.mode-auth .mode-txt b { color: #fff; }
+.mode-auth .mode-txt small { color: #F5D76E; opacity: 1; }
+.mode-auth.has-pending { outline: 3px solid #F5B700; outline-offset: 2px; }
