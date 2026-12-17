@@ -26,7 +26,9 @@ import {
 } from "./store.js";
 import { playAlert, vibrate } from "./sound.js";
 import { productStatus, checkItems, blockedDialog, optionalNote, productById } from "./availability.js";
-import { PROMOS, promoFor, priceFor, basePrice, todayPromoId, restaurantDayKey, syncDraftPromo, promoChipsHtml } from "./promos.js";
+import { PROMOS, promoFor, priceFor, basePrice, todayPromoId, restaurantDayKey, syncDraftPromo, promoChipsHtml, confirmPromoChoice,
+  REQUEST_TTL_MS, effectiveStatus, promoLabel } from "./promos.js";
+import { randomId } from "../firebase-service.js";
 import {
   $, $$, esc, toast, dialog, confirmDialog, tableLabel, fmtRefPrice, fmtTime, orderLabel,
   isExternal, orderTitle, PLATFORM_LABELS,
@@ -142,7 +144,17 @@ const linePrice = (pid, promoDay) => priceFor(pid, promoDay);
 function ensurePromo(table) {
   const saved = getDraft(table);
   const d = saved || draftFor(table);
-  const switched = syncDraftPromo(d);
+  if (!d.draftId) d.draftId = "DRF-" + randomId(10);
+  // Cambio de fecha operativa: la solicitud/autorización de ayer deja de valer.
+  if (d.promoDate && d.promoDate !== restaurantDayKey()) {
+    for (const id of [d.promoReq?.id, d.promoAuth?.requestId]) if (id) dataService.cancelPromoRequest(id, getWaiter()).catch(() => {});
+    d.promoReq = null; d.promoAuth = null;
+  }
+  let switched = syncDraftPromo(d);
+  // Una promo de otro día sin autorización válida para ESTE pedido no se mantiene.
+  if (d.promoDay && d.promoDay !== todayPromoId() && !(d.promoAuth && d.promoAuth.day === d.promoDay)) {
+    d.promoDay = todayPromoId(); d.promoManual = false; switched = true;
+  }
   const changes = [];
   for (const it of d.items || []) {
     if (isDrink(it)) continue;
@@ -177,20 +189,170 @@ function renderPromos() {
   const el = $("#promo-chips", root);
   if (!el) return;
   const d = draftFor(ui.table);
-  // En mesa sólo se puede elegir la promo de HOY o "Sin promo"; las de otros días quedan bloqueadas.
-  el.innerHTML = promoChipsHtml(d.promoDay || "", { action: "promo", lockOthers: true, money: money2 });
+  // Igual que WhatsApp: cualquier opción; las de otros días piden confirmación (confirmPromoChoice).
+  el.innerHTML = promoChipsHtml(d.promoDay || "", { action: "promo", lockOthers: false, money: money2 });
 }
 
-function selectPromo(day) {
+/**
+ * Selección de promoción del pedido de ESTA mesa.
+ *  - Promo de hoy o "Sin promo": se aplica directo (no requiere autorización).
+ *  - Promo de otro día:
+ *      · Mesero → SOLICITAR APROBACIÓN a un Admin (no cambia precios hasta que aprueben).
+ *      · Admin/propietario → ventana de confirmación y queda registrada (aplicación directa).
+ * Lo que se elige vale sólo para este pedido; el siguiente vuelve a la promo del día.
+ */
+async function selectPromo(day) {
+  const table = ui.table;
   const today = todayPromoId();
-  if (day && day !== today) { toast(`${PROMOS[day].label} sólo se aplica los ${PROMOS[day].short.toLowerCase()}`, "error"); return; }
-  const d = draftFor(ui.table);
+  let d = draftFor(table);
+  if (day === (d.promoDay || "")) return;
+  if (d.promoReq) { toast("Hay una solicitud pendiente. Espera la respuesta o cancélala.", "error", 4000); return; }
+  const stillHere = () => ui.table === table && view === "builder";
+
+  if (!day || day === today) {
+    if (d.promoAuth) {
+      if (!(await confirmDialog("¿Dejar la promoción autorizada?", `La autorización de ${promoLabel(d.promoAuth.day)} se anulará para este pedido.`, "Sí, cambiar", "danger"))) return;
+      try { await dataService.cancelPromoRequest(d.promoAuth.requestId, getWaiter()); }
+      catch { toast("Sin conexión: no se pudo anular la autorización. Intenta de nuevo.", "error", 4000); return; }
+      d = draftFor(table); d.promoAuth = null;
+    }
+    applyPromoToDraft(table, d, day);
+    return;
+  }
+
+  // Promo de otro día
+  if (!dataService.adapter.isConnected()) { toast("Sin conexión: no se puede solicitar ni aplicar una promoción de otro día.", "error", 5000); return; }
+  const me = getWaiter();
+  const base = { draftId: d.draftId, tableNumber: table, by: me, businessDate: restaurantDayKey(), currentPromotionId: d.promoDay || "",
+    requestedPromotionId: day, items: eligibleItems(d, day) };
+  if (can("admin")) {
+    if (!(await confirmPromoChoice(day))) return;
+    try {
+      const id = await dataService.createPromoRequest(base, { direct: true });
+      d = draftFor(table);
+      if (d.promoAuth) dataService.cancelPromoRequest(d.promoAuth.requestId, me).catch(() => {});
+      d.promoAuth = { requestId: id, day, byName: me.name, direct: true };
+      applyPromoToDraft(table, d, day);
+    } catch { toast("No se pudo registrar la promoción (sin conexión o sin permiso).", "error", 5000); }
+    return;
+  }
+  const p = PROMOS[day];
+  const reason = await dialog({
+    title: "AUTORIZACIÓN REQUERIDA", html: true, confirmText: "SOLICITAR APROBACIÓN", cancelText: "CANCELAR", tone: "primary",
+    body: `La promoción de <b>${esc(p.short.toLowerCase())}</b> no corresponde al día de hoy.<br>Hoy corresponde: <b>${esc(promoLabel(today))}</b>.<br><br>Para aplicar esta promoción necesitas la aprobación de un administrador o propietario.`,
+    input: { placeholder: "Motivo de la solicitud (opcional)" },
+  });
+  if (reason === null) return; // CANCELAR: nada cambia
+  if (ui.requesting) return;   // anti doble toque
+  ui.requesting = true;
+  try {
+    const id = await dataService.createPromoRequest({ ...base, reason });
+    d = draftFor(table);
+    d.promoReq = { id, day, requestedAt: Date.now() };
+    saveDraft(table, d);
+    syncRequestWatchers();
+    if (stillHere()) { renderPromos(); renderPromoRequest(); }
+    toast("Solicitud enviada. Puedes seguir tomando el pedido.", "info", 4000);
+  } catch {
+    toast("Sin conexión o sin permiso: la solicitud NO se envió.", "error", 5000);
+  } finally { ui.requesting = false; }
+}
+
+/** Aplica una promoción al borrador (precios referenciales) y refresca la pantalla. */
+function applyPromoToDraft(table, d, day) {
+  const today = todayPromoId();
   d.promoDay = day; d.promoDate = restaurantDayKey(); d.promoManual = day !== today;
-  saveDraft(ui.table, d);
-  ensurePromo(ui.table);
-  renderPromos(); renderProducts();
+  ui.pendingPromo = { table, day, date: d.promoDate, manual: d.promoManual };
+  saveDraft(table, d);
+  ensurePromo(table);
+  if (ui.table === table && view === "builder") { renderPromos(); renderProducts(); renderPromoRequest(); }
+  if (ui.table === table && view === "summary") renderLines();
   const p = PROMOS[day];
   toast(p ? `${p.icon} ${p.label}: ${money2(p.price)}` : "Sin promo: precios normales", "info");
+}
+
+/** Productos elegibles (y cantidades) para mostrar al Admin en la solicitud. */
+function eligibleItems(d, day) {
+  return (d.items || []).filter((i) => promoFor(i.productId, day)).map((i) => ({ productId: i.productId, productName: i.productName, quantity: i.quantity }));
+}
+
+/** Tarjeta "SOLICITUD ENVIADA" / estado de la autorización (constructor y resumen). */
+function renderPromoRequest() {
+  const el = $("#promo-req", root);
+  if (!el) return;
+  const d = draftFor(ui.table);
+  if (d.promoReq) {
+    el.innerHTML = `<div class="promo-req pending">
+      <b>⏳ SOLICITUD ENVIADA</b><span>Esperando aprobación del administrador o propietario.</span>
+      <small>Mesa ${esc(tableLabel(ui.table))} · ${esc(PROMOS[d.promoReq.day]?.icon || "")} ${esc(promoLabel(d.promoReq.day))} · ${esc(fmtTime(d.promoReq.requestedAt))} · Estado: PENDIENTE</small>
+      <button class="btn btn-sm btn-ghost" data-action="promo-req-cancel">Cancelar solicitud</button></div>`;
+  } else if (d.promoAuth && d.promoAuth.day === d.promoDay) {
+    el.innerHTML = `<div class="promo-req ok"><b>✅ PROMOCIÓN AUTORIZADA</b><small>${esc(promoLabel(d.promoAuth.day))} · Autorizado por: ${esc(d.promoAuth.byName || "")}</small></div>`;
+  } else el.innerHTML = "";
+}
+
+async function cancelPromoReq() {
+  const d = draftFor(ui.table);
+  if (!d.promoReq) return;
+  if (!(await confirmDialog("¿Cancelar la solicitud?", "Se continúa con la promoción actual.", "Sí, cancelar", "danger"))) return;
+  try {
+    await dataService.cancelPromoRequest(d.promoReq.id, getWaiter());
+  } catch {
+    // Si ya fue resuelta, el servidor no deja cancelarla: el resultado llegará por el vigilante.
+    const fresh = await dataService.getPromoRequest(d.promoReq.id).catch(() => null);
+    if (!fresh) { toast("Sin conexión: la solicitud sigue pendiente.", "error", 4000); return; }
+  }
+  const d2 = draftFor(ui.table); d2.promoReq = null; saveDraft(ui.table, d2);
+  renderPromos(); renderPromoRequest();
+  toast("Solicitud cancelada", "info");
+}
+
+/* ---------- Resultado de solicitudes en tiempo real (todas las mesas de este teléfono) ---------- */
+
+const reqWatch = new Map();
+export function syncRequestWatchers() {
+  const want = new Map();
+  for (const [t, d] of Object.entries(getDrafts())) if (d?.promoReq?.id) want.set(d.promoReq.id, Number(t));
+  for (const [id, off] of reqWatch) if (!want.has(id)) { off(); reqWatch.delete(id); }
+  for (const [id, table] of want) {
+    if (reqWatch.has(id)) continue;
+    reqWatch.set(id, dataService.watchPromoRequest(id, (r) => { lastReq.set(id, r); onRequestUpdate(table, id, r); }, () => {}));
+  }
+}
+const lastReq = new Map();
+/** Re-evalúa las pendientes (vencimiento a los 15 min) aunque el servidor no haya enviado cambios. */
+function tickRequests() {
+  for (const [t, d] of Object.entries(getDrafts())) {
+    const id = d?.promoReq?.id;
+    if (id && lastReq.has(id)) onRequestUpdate(Number(t), id, lastReq.get(id));
+  }
+}
+
+function onRequestUpdate(table, id, r) {
+  const d = getDraft(table);
+  if (!d || d.promoReq?.id !== id || !r) return;
+  const st = effectiveStatus(r, dataService.now());
+  const here = ui.table === table && (view === "builder" || view === "summary");
+  if (st === "PENDING") return;
+  d.promoReq = null;
+  if (st === "APPROVED" && d.promoAuth && d.promoAuth.requestId !== id) dataService.cancelPromoRequest(d.promoAuth.requestId, getWaiter()).catch(() => {});
+  if (st === "APPROVED" && r.requestedPromotionId && r.draftId === d.draftId && r.tableNumber === table) {
+    d.promoAuth = { requestId: id, day: r.requestedPromotionId, byName: r.resolvedByName || "" };
+    applyPromoToDraft(table, d, r.requestedPromotionId);
+    dialog({ title: "PROMOCIÓN AUTORIZADA", body: `Mesa ${tableLabel(table)}
+${promoLabel(r.requestedPromotionId)}.
+Autorizado por: ${r.resolvedByName || ""}`, cancelText: "", confirmText: "Entendido" });
+  } else {
+    saveDraft(table, d);
+    if (st === "REJECTED") dialog({ title: "PROMOCIÓN NO AUTORIZADA", body: `Mesa ${tableLabel(table)}
+La solicitud fue rechazada${r.resolvedByName ? ` por ${r.resolvedByName}` : ""}.${r.rejectionReason ? `
+Motivo: ${r.rejectionReason}` : ""}
+Se mantiene la promoción actual.`, cancelText: "", confirmText: "Entendido", tone: "danger" });
+    else if (st === "EXPIRED") { dataService.expirePromoRequest(id).catch(() => {}); toast(`Mesa ${tableLabel(table)}: la solicitud de promoción expiró (15 min).`, "info", 6000); }
+    else toast(`Mesa ${tableLabel(table)}: la solicitud de promoción fue cancelada.`, "info", 4000);
+    if (here) { if (view === "builder") { renderPromos(); renderPromoRequest(); } else renderLines(); }
+  }
+  syncRequestWatchers();
 }
 
 function route(params) {
@@ -294,11 +456,19 @@ function renderTables() {
 /* ---------- 3. Crear orden ---------- */
 
 function draftFor(table) {
-  return getDraft(table) || { items: [], generalNotes: "", waiterId: getWaiter().id,
-    promoDay: todayPromoId(), promoDate: restaurantDayKey(), promoManual: false };
+  const saved = getDraft(table);
+  if (saved && !saved.draftId) { saved.draftId = "DRF-" + randomId(10); saveDraft(table, saved); } // borradores de versiones anteriores
+  if (saved) return saved;
+  // Pedido aún vacío: la promo elegida manualmente se recuerda en esta pantalla hasta agregar el primer producto.
+  const pp = ui.pendingPromo;
+  const manual = pp && pp.table === table && pp.date === restaurantDayKey();
+  if (!ui.freshDraftId || ui.freshDraftTable !== table) { ui.freshDraftId = "DRF-" + randomId(10); ui.freshDraftTable = table; }
+  return { items: [], generalNotes: "", waiterId: getWaiter().id, draftId: ui.freshDraftId,
+    promoDay: manual ? pp.day : todayPromoId(), promoDate: restaurantDayKey(), promoManual: manual ? pp.manual : false };
 }
 
 function mountBuilder(table) {
+  if (ui.pendingPromo && ui.pendingPromo.table !== table) ui.pendingPromo = null; // otra mesa = otro pedido
   view = "builder";
   ui.table = table;
   const cats = state.catalog.categories.filter((c) => c.active !== false);
@@ -321,6 +491,7 @@ function mountBuilder(table) {
       <div class="wa-promo promo-mesa">
         <span class="x-lbl">PROMOCIÓN DEL DÍA</span>
         <div class="wa-promo-chips" id="promo-chips"></div>
+        <div id="promo-req"></div>
       </div>
       <div class="search-wrap">
         <input class="field search" type="search" placeholder="🔎 Buscar producto…" data-input="search" autocomplete="off">
@@ -332,6 +503,7 @@ function mountBuilder(table) {
   <div class="order-bar" id="order-bar"></div>`;
   renderTableInfo();
   renderPromos();
+  renderPromoRequest();
   renderCats();
   renderProducts();
   renderOrderBar();
@@ -451,7 +623,8 @@ function mountSummary(table) {
       <div class="ticket-head">
         <div class="tk-table">MESA ${tableLabel(table)}</div>
         <div class="tk-waiter">MESERO: <b>${esc(getWaiter().name)}</b></div>
-        ${PROMOS[d.promoDay] ? `<div class="wa-promo-tag">${PROMOS[d.promoDay].icon} ${esc(PROMOS[d.promoDay].label)} · ${money2(PROMOS[d.promoDay].price)}</div>` : ""}
+        ${PROMOS[d.promoDay] ? `<div class="wa-promo-tag">${PROMOS[d.promoDay].icon} ${esc(PROMOS[d.promoDay].label)} · ${money2(PROMOS[d.promoDay].price)}${d.promoAuth ? ` · autorizada por ${esc(d.promoAuth.byName || "")}` : ""}</div>` : ""}
+        ${d.promoReq ? `<div class="promo-req pending"><b>⏳ Solicitud pendiente:</b> ${esc(promoLabel(d.promoReq.day))}. No se puede enviar con esa promoción hasta que la aprueben.</div>` : ""}
         ${d.correctionOf ? `<div class="correction-banner">✏️ CORRECCIÓN de la orden ${esc(d.correctionOf.orderNumber ? "#" + d.correctionOf.orderNumber : d.correctionOf.orderId)}</div>` : ""}
       </div>
       <div id="sum-lines"></div>
@@ -531,6 +704,16 @@ async function sendDraft(btn) {
   const d = draftFor(table);
   if (!d.items.length && !d.correctionOf) return toast("Agrega al menos un producto", "error");
   if (d.correctionOf && !d.generalNotes.trim()) return toast("Describe la corrección en la nota general", "error");
+  // Solicitud pendiente: no se puede enviar con esa promoción.
+  if (d.promoReq) {
+    const go2 = await confirmDialog("Solicitud de promoción pendiente",
+      `Pediste ${promoLabel(d.promoReq.day)} y aún no hay respuesta.\nPuedes esperar la aprobación o cancelar la solicitud y enviar con la promoción actual (${promoLabel(d.promoDay || "")}).`,
+      "Cancelar solicitud y enviar", "danger");
+    if (!go2) return;
+    try { await dataService.cancelPromoRequest(d.promoReq.id, getWaiter()); }
+    catch { toast("Sin conexión: no se pudo cancelar la solicitud.", "error", 4000); return; }
+    d.promoReq = null; saveDraft(table, d);
+  }
   // Antes de confirmar: la promo del día pudo cambiar (medianoche, app abierta desde ayer).
   const pr = ensurePromo(table);
   if (pr.switched || pr.changes.length) {
@@ -575,19 +758,36 @@ async function sendDraft(btn) {
     }
     ui.lastDrinks = drinks.length ? { table, items: drinks } : null;
     if (!toKitchen) {
-      clearDraft(table);
+      if (d.promoAuth?.requestId) dataService.cancelPromoRequest(d.promoAuth.requestId, waiter).catch(() => {}); // sin comida: la autorización no se usa
+      ui.pendingPromo = null; ui.freshDraftId = null; clearDraft(table);
       go(`mesero/enviado/bebidas`, { replace: true });
       return;
+    }
+    // Promo de otro día: se verifica la autorización CON EL SERVIDOR (no con datos locales).
+    const fresh = draftFor(table);
+    const exception = !!fresh.promoDay && fresh.promoDay !== todayPromoId();
+    if (exception) {
+      const auth = fresh.promoAuth;
+      const r = auth && dataService.adapter.isConnected() ? await dataService.getPromoRequest(auth.requestId).catch(() => null) : null;
+      const valid = r && r.status === "APPROVED" && r.requestedById === dataService.authUid && Number(r.tableNumber) === Number(table)
+        && r.draftId === fresh.draftId && r.requestedPromotionId === fresh.promoDay && r.businessDate === restaurantDayKey();
+      if (!valid) {
+        if (!dataService.adapter.isConnected()) { toast("Sin conexión: no se puede verificar la autorización de la promoción. Espera la conexión o usa la promoción del día.", "error", 6000); return; }
+        fresh.promoAuth = null; saveDraft(table, fresh); ensurePromo(table); renderLines();
+        await confirmDialog("Autorización no válida", "La promoción excepcional ya no está autorizada para este pedido. Se volvió a la promoción del día. Revisa y vuelve a enviar.", "Entendido", "danger");
+        return;
+      }
     }
     const order = dataService.buildOrder({
       tableNumber: table, waiter, items: food, generalNotes: d.generalNotes,
       deviceId: deviceId(), correctionOf: d.correctionOf || null,
+      promo: { appliedPromotionId: fresh.promoDay || "", ...(exception ? { promotionRequestId: fresh.promoAuth.requestId, promotionAuthorizedByName: fresh.promoAuth.byName || "" } : {}) },
     });
     // submitOrder guarda la orden en la bandeja de forma síncrona antes de
     // navegar, así la pantalla de resultado nunca la muestra como enviada
     // hasta que el servidor confirme.
     const pending = submitOrder(order);
-    clearDraft(table);
+    ui.pendingPromo = null; ui.freshDraftId = null; clearDraft(table);
     go(`mesero/enviado/${order.orderId}`, { replace: true });
     await pending;
   } finally {
@@ -815,7 +1015,8 @@ async function onClick(e) {
     }
     case "cancel-draft":
       if (await confirmDialog("Cancelar pedido", "Se descartará este pedido (no se ha enviado a cocina).", "Descartar pedido", "danger")) {
-        clearDraft(ui.table); toast("Pedido descartado"); go("mesero", { replace: true });
+        { const dd = getDraft(ui.table); for (const id of [dd?.promoReq?.id, dd?.promoAuth?.requestId]) if (id) dataService.cancelPromoRequest(id, getWaiter()).catch(() => {}); }
+        ui.pendingPromo = null; ui.freshDraftId = null; clearDraft(ui.table); toast("Pedido descartado"); go("mesero", { replace: true });
       }
       break;
     case "send": sendDraft(b); break;
@@ -823,6 +1024,7 @@ async function onClick(e) {
     case "correct": startCorrection(b.dataset.id); break;
     case "mark-served": markServed(b.dataset.id); break;
     case "promo": selectPromo(b.dataset.day || ""); break;
+    case "promo-req-cancel": cancelPromoReq(); break;
     case "drinks-served": removeDrinks(b.dataset.id); toast("Bebidas marcadas como servidas", "success"); renderMyOrders(); break;
   }
 }
@@ -953,6 +1155,9 @@ function systemNotify(o) {
 
 export function startWaiterAlerts() {
   subscribe(renderAlerts);
+  subscribe(syncRequestWatchers);
+  setInterval(tickRequests, 15000);
+  syncRequestWatchers();
   window.addEventListener("hashchange", renderAlerts);
   renderAlerts();
 }

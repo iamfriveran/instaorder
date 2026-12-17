@@ -286,6 +286,57 @@ class FirebaseAdapter {
 }
 
 /* ------------------------------------------------------------------ */
+/* Simulación de las reglas de autorización de promociones (SÓLO demo) */
+/* En Firebase real esto lo garantiza database.rules.json.             */
+/* ------------------------------------------------------------------ */
+
+const PROMO_TTL_MS = 15 * 60000; // mismo valor que REQUEST_TTL_MS (js/promos.js) y las reglas
+function demoGuardPromoRequests(tree, map, uid, now) {
+  const ids = new Set();
+  for (const k of Object.keys(map)) { const m = k.match(/^promotionRequests\/([^/]+)/); if (m) ids.add(m[1]); }
+  if (!ids.size) return;
+  const usersMode = localStorage.getItem("instaorder.demo.users") === "1";
+  const me = getAt(tree, `users/${uid}`) || {};
+  const active = !usersMode || me.active === true;
+  const isAdmin = !usersMode || (active && me.roles?.admin === true);
+  const isWaiter = !usersMode || (active && (me.roles?.waiter === true || me.roles?.admin === true));
+  const deny = (why) => { const e = new Error("PERMISSION_DENIED: " + why); e.code = "PERMISSION_DENIED"; throw e; };
+  for (const id of ids) {
+    const before = getAt(tree, `promotionRequests/${id}`);
+    const after = JSON.parse(JSON.stringify(before || {}));
+    for (const [k, v] of Object.entries(map)) {
+      if (k === `promotionRequests/${id}`) Object.assign(after, resolveServerValues(v, now));
+      else if (k.startsWith(`promotionRequests/${id}/`)) setAt(after, k.slice(`promotionRequests/${id}/`.length), resolveServerValues(v, now));
+    }
+    if (!before) {
+      if (!isWaiter || after.requestedById !== uid || after.requestedAt !== now || after.restaurantId !== "takolandia") deny("crear");
+      if (after.status === "PENDING") { if (after.resolvedById || after.direct) deny("pendiente con resolución"); }
+      else if (after.status === "APPROVED" && after.direct === true) { if (!isAdmin || after.resolvedById !== uid) deny("aplicación directa sólo Admin"); }
+      else deny("estado inicial");
+      continue;
+    }
+    for (const f of ["restaurantId", "requestId", "draftId", "tableNumber", "requestedById", "requestedByName", "requestedAt", "businessDate", "currentPromotionId", "requestedPromotionId", "reason", "direct"])
+      if (JSON.stringify(before[f]) !== JSON.stringify(after[f])) deny("campo inmutable " + f);
+    for (const f of ["resolvedById", "resolvedByName", "resolvedAt", "rejectionReason"])
+      if (before[f] !== undefined && before[f] !== after[f]) deny("resolución inmutable " + f);
+    const from = before.status, to = after.status;
+    const expired = now >= before.requestedAt + PROMO_TTL_MS;
+    if (from === "PENDING" && (to === "APPROVED" || to === "REJECTED")) {
+      if (!isAdmin) deny("sólo Admin resuelve");
+      if (before.requestedById === uid) deny("no puede resolver su propia solicitud");
+      if (expired) deny("solicitud expirada");
+      if (after.resolvedById !== uid || after.resolvedAt !== now) deny("identidad del que resuelve");
+    } else if ((from === "PENDING" || from === "APPROVED") && to === "CANCELLED") {
+      if (before.requestedById !== uid) deny("sólo quien solicitó cancela");
+    } else if (from === "PENDING" && to === "EXPIRED") {
+      if (!expired || (before.requestedById !== uid && !isAdmin)) deny("expirar");
+    } else if (from === "APPROVED" && to === "CONSUMED") {
+      if (before.requestedById !== uid || !after.consumedOrderId || !map[`orders/${after.consumedOrderId}`]) deny("consumir");
+    } else deny(`transición ${from} → ${to}`);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Adaptador local (MODO DEMO)                                         */
 /* ------------------------------------------------------------------ */
 
@@ -395,6 +446,7 @@ class LocalAdapter {
     await new Promise((r) => setTimeout(r, 120)); // simula latencia de red
     const tree = this._read();
     const now = Date.now();
+    demoGuardPromoRequests(tree, map, this.uid, now); // en Firebase real lo hacen las reglas
     for (const [path, value] of Object.entries(map)) setAt(tree, path, resolveServerValues(value, now));
     localStorage.setItem(DEMO_KEY, JSON.stringify(tree));
     if (this.channel) this.channel.postMessage("changed");
@@ -498,7 +550,7 @@ class DataService {
    * Construye una orden nueva (todavía no enviada). El ID único se genera
    * aquí, en el dispositivo, para que los reintentos sean idempotentes.
    */
-  buildOrder({ tableNumber, waiter, items, generalNotes, deviceId, correctionOf = null, external = null }) {
+  buildOrder({ tableNumber, waiter, items, generalNotes, deviceId, correctionOf = null, external = null, promo = null }) {
     const now = this.now();
     const orderId = `ORD-${dayKeyOf(now).replace(/-/g, "")}-${randomId(6)}`;
     const cleanItems = items.map((it, i) => ({
@@ -546,6 +598,10 @@ class DataService {
       active: true,
       dayKey: dayKeyOf(now),
       createdAt: now,
+      // Promoción aplicada al pedido en mesa (precios referenciales). Si es de otro día,
+      // lleva la solicitud aprobada que la autoriza (las reglas lo verifican).
+      ...(promo && !external ? { appliedPromotionId: promo.appliedPromotionId || "" } : {}),
+      ...(promo && !external && promo.promotionRequestId ? { promotionRequestId: promo.promotionRequestId, promotionAuthorizedByName: promo.promotionAuthorizedByName || "" } : {}),
     };
   }
 
@@ -588,7 +644,15 @@ class DataService {
     // Firebase no guarda null: los quitamos para mantener datos limpios.
     for (const k of Object.keys(record)) if (record[k] === null) delete record[k];
 
-    await this.adapter.update({ [`orders/${order.orderId}`]: record });
+    const map = { [`orders/${order.orderId}`]: record };
+    // La autorización de promoción excepcional se consume en la MISMA escritura atómica:
+    // queda ligada para siempre a este pedido y no puede reutilizarse.
+    if (order.promotionRequestId) {
+      map[`promotionRequests/${order.promotionRequestId}/status`] = "CONSUMED";
+      map[`promotionRequests/${order.promotionRequestId}/consumedAt`] = SERVER_TS;
+      map[`promotionRequests/${order.promotionRequestId}/consumedOrderId`] = order.orderId;
+    }
+    await this.adapter.update(map);
     return { duplicatePrevented: false };
   }
 
@@ -664,6 +728,58 @@ class DataService {
       ...this._event(id, "NOTIFICATION_ACKNOWLEDGED", waiter),
       ...(order.orderType === "THIRD_PARTY" ? this._event(id, "DISPATCHED", waiter) : {}),
     });
+  }
+
+  /* ---------- Autorización de promociones excepcionales (pedidos en mesa) ---------- */
+
+  /** Crea una solicitud (PENDING) o, si es Admin, una aplicación directa registrada (APPROVED, direct). */
+  async createPromoRequest(req, { direct = false } = {}) {
+    if (!this.adapter.isConnected()) throw new OfflineError();
+    const requestId = "PRQ-" + dayKeyOf(this.now()).replace(/-/g, "") + "-" + randomId(8);
+    const rec = {
+      requestId, restaurantId: "takolandia", draftId: req.draftId, tableNumber: Number(req.tableNumber),
+      // Identidad = sesión autenticada (en modo usuarios es el propio empleado). Las reglas lo exigen.
+      requestedById: this.adapter.uid, requestedByName: req.by.name || "", requestedAt: SERVER_TS,
+      businessDate: req.businessDate, currentPromotionId: req.currentPromotionId || "", requestedPromotionId: req.requestedPromotionId,
+      reason: String(req.reason || "").trim().slice(0, 200), items: req.items || [],
+      status: direct ? "APPROVED" : "PENDING",
+      ...(direct ? { direct: true, resolvedById: this.adapter.uid, resolvedByName: req.by.name || "", resolvedAt: SERVER_TS } : {}),
+    };
+    if (!rec.items.length) delete rec.items;
+    if (!rec.reason) delete rec.reason;
+    await this.adapter.update({ [`promotionRequests/${requestId}`]: rec });
+    return requestId;
+  }
+  get authUid() { return this.adapter.uid; }
+  getPromoRequest(id) { return this.adapter.get(`promotionRequests/${id}`); }
+  watchPromoRequest(id, cb, onError) { return this.adapter.listen(`promotionRequests/${id}`, cb, onError); }
+  watchPromoRequests(cb, onError) { return this.adapter.listen("promotionRequests", (v) => cb(v || {}), onError); }
+
+  /** Admin aprueba o rechaza. Sólo prospera si sigue PENDING (la primera resolución gana). */
+  resolvePromoRequest(id, approve, admin, rejectionReason = "") {
+    if (!this.adapter.isConnected()) return Promise.reject(new OfflineError());
+    const m = {
+      [`promotionRequests/${id}/status`]: approve ? "APPROVED" : "REJECTED",
+      [`promotionRequests/${id}/resolvedById`]: this.adapter.uid,
+      [`promotionRequests/${id}/resolvedByName`]: admin.name || "",
+      [`promotionRequests/${id}/resolvedAt`]: SERVER_TS,
+    };
+    if (!approve && String(rejectionReason).trim()) m[`promotionRequests/${id}/rejectionReason`] = String(rejectionReason).trim().slice(0, 200);
+    return this.adapter.update(m);
+  }
+  /** Quien solicitó cancela (pendiente) o invalida (aprobada sin usar). */
+  cancelPromoRequest(id, by) {
+    if (!this.adapter.isConnected()) return Promise.reject(new OfflineError());
+    return this.adapter.update({
+      [`promotionRequests/${id}/status`]: "CANCELLED",
+      [`promotionRequests/${id}/cancelledAt`]: SERVER_TS,
+      [`promotionRequests/${id}/cancelledById`]: this.adapter.uid,
+    });
+  }
+  /** Marca como EXPIRADA una pendiente vencida (las reglas comprueban el vencimiento con la hora del servidor). */
+  expirePromoRequest(id) {
+    if (!this.adapter.isConnected()) return Promise.resolve();
+    return this.adapter.update({ [`promotionRequests/${id}/status`]: "EXPIRED", [`promotionRequests/${id}/expiredAt`]: SERVER_TS });
   }
 
   /* ---------- Disponibilidad de ingredientes ---------- */

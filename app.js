@@ -27,10 +27,11 @@ import { ExternalScreen } from "./js/external.js";
 import { IngredientsScreen } from "./js/availability.js";
 import { WhatsAppScreen } from "./js/whatsapp.js";
 import { startPromoWatcher } from "./js/promos.js";
+import { AuthorizationsScreen, startPromoAuthAlerts, pendingRequests } from "./js/promo-auth.js";
 import { showLogin, watchMyProfile } from "./js/auth.js";
 import { initInstall, installButtonHtml, startInstall, onInstallChange, HelpScreen } from "./js/install.js";
 
-export const APP_VERSION = "1.6.0";
+export const APP_VERSION = "1.7.0";
 
 /* ------------------------------------------------------------------ */
 /* Pantalla de inicio                                                  */
@@ -62,6 +63,10 @@ const HomeScreen = {
           ${can("waiter") ? `<button class="mode-btn mode-ext" data-go="externos">
             <span class="mode-ico">🛵</span>
             <span class="mode-txt"><b>PEDIDOS EXTERNOS</b><small>PedidosYa · WhatsApp</small></span>
+          </button>` : ""}
+          ${can("admin") && state.usersMode ? `<button class="mode-btn mode-auth ${pendingRequests().length ? "has-pending" : ""}" data-go="autorizaciones">
+            <span class="mode-ico">🛡️</span>
+            <span class="mode-txt"><b>AUTORIZACIONES <span data-auth-count>${pendingRequests().length ? `(${pendingRequests().length})` : ""}</span></b><small>Promociones excepcionales</small></span>
           </button>` : ""}
           ${can("kitchen") ? `<button class="mode-btn mode-kitchen" data-mode="cocina">
             <span class="mode-ico">👨‍🍳</span>
@@ -286,6 +291,7 @@ async function boot() {
   defineRoute("externos", ExternalScreen);
   defineRoute("ingredientes", IngredientsScreen);
   defineRoute("whatsapp", WhatsAppScreen);
+  defineRoute("autorizaciones", AuthorizationsScreen);
 
   // Recordar el último modo usado en este dispositivo.
   if (!location.hash || location.hash === "#/" || location.hash === "#") {
@@ -306,6 +312,7 @@ async function boot() {
   startRouter($("#app"));
   startWaiterAlerts();
   startPromoWatcher(); // promo del día según America/Guayaquil
+  startPromoAuthAlerts(); // Admin: solicitudes de promociones excepcionales
   updateConnBanner();
   processOutbox();
 }

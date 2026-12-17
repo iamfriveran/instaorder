@@ -10,9 +10,27 @@
  */
 
 import { state } from "./state.js";
+import { confirmDialog } from "./ui.js";
 
 /** Zona horaria del restaurante (Ecuador continental, sin horario de verano). */
 export const RESTAURANT_TZ = "America/Guayaquil";
+
+/** Restaurante (proyecto de un solo local). Las reglas de Firebase exigen este mismo valor. */
+export const RESTAURANT_ID = "takolandia";
+/** Vigencia de una solicitud PENDIENTE de promo excepcional. Debe coincidir con 900000 en database.rules.json. */
+export const REQUEST_TTL_MS = 15 * 60000;
+export const REQUEST_STATUS = {
+  PENDING: "Pendiente", APPROVED: "Aprobada", REJECTED: "Rechazada", CANCELLED: "Cancelada", EXPIRED: "Expirada", CONSUMED: "Usada en pedido",
+};
+/** Estado real de una solicitud considerando el vencimiento (hora del servidor si se pasa). */
+export function effectiveStatus(req, now = Date.now()) {
+  if (req?.status === "PENDING" && typeof req.requestedAt === "number" && now >= req.requestedAt + REQUEST_TTL_MS) return "EXPIRED";
+  return req?.status || "";
+}
+const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+/** Nombre del día (Ecuador) de una fecha "YYYY-MM-DD". */
+export const dayNameOf = (key) => { const [y, m, d] = String(key).split("-").map(Number); return y ? DAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] : ""; };
+export const promoLabel = (id) => (PROMOS[id] ? `${PROMOS[id].short} — ${PROMOS[id].title} a $${PROMOS[id].price.toFixed(2)}` : "Sin promo");
 
 /** Las claves (mon/tue/wed) se conservan por compatibilidad con borradores de WhatsApp ya guardados. */
 export const PROMOS = {
@@ -82,6 +100,18 @@ export function syncDraftPromo(d) {
   d.promoDate = key;
   d.promoManual = false;
   return before !== undefined && before !== d.promoDay;
+}
+
+/**
+ * Advertencia al elegir una promo que NO corresponde a hoy (mesa y WhatsApp).
+ * Devuelve true si se puede aplicar (es la de hoy, "Sin promo", o el usuario confirmó).
+ */
+export async function confirmPromoChoice(day) {
+  const today = todayPromoId();
+  if (!day || day === today) return true;
+  const p = PROMOS[day];
+  return confirmDialog(`${p.icon} ${p.label} no corresponde a hoy`,
+    `Hoy en Ecuador corresponde: ${PROMOS[today] ? PROMOS[today].label : "Sin promo"}.\n¿Aplicar igualmente la promoción de ${p.short.toLowerCase()} a este pedido?`, "Sí, aplicar", "danger");
 }
 
 /** Botones de PROMOCIÓN DEL DÍA (mismo diseño en mesa y WhatsApp). */

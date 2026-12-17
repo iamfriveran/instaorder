@@ -627,7 +627,14 @@ Se selecciona SOLA según el día en Ecuador (zona America/Guayaquil, aunque el 
 - Martes de Burritos $2.00: Burrito Clásico Res, Pollo, Pastor (`p-burrito-clasico-res`, `-pollo`, `-pastor`).
 - Miércoles de Tacos $1.00: Taco Carne de Res, Pollo, Al Pastor (`p-taco-carne-de-res`, `p-taco-pollo`, `p-taco-al-pastor`).
 - Jueves a domingo: Sin promo.
-En mesa sólo se puede elegir la promo de hoy o "Sin promo" (las de otros días aparecen con 🔒). En WhatsApp se conserva la opción de elegir otro día, pero pide confirmación.
+WhatsApp: cualquier opción; si no corresponde a hoy aparece "… no corresponde a hoy" (Cancelar / Sí, aplicar).
+Pedidos en mesa (v1.7.0): la promo de hoy y "Sin promo" no requieren autorización. Una promo de otro día:
+- Mesero → "AUTORIZACIÓN REQUERIDA" → SOLICITAR APROBACIÓN (motivo opcional). Los precios no cambian hasta que un Admin apruebe; puede seguir tomando el pedido o cancelar la solicitud. No se puede enviar con la promo pendiente.
+- Admin/propietario → confirmación "Sí, aplicar" y queda registrada.
+- 🛡️ AUTORIZACIONES (sólo Admin): pendientes con contador y aviso fijo, APROBAR / RECHAZAR (motivo opcional), historial de sólo lectura con filtros por fecha, mesero y estado.
+- Cada autorización vale para una mesa, un mesero, una promo y un día, y se consume al enviar el pedido (no se reutiliza). Las pendientes vencen a los 15 min (`REQUEST_TTL_MS` en `js/promos.js` y 900000 en las reglas).
+- Seguridad: la validan las reglas de Firebase (`promotionRequests` y campos `appliedPromotionId` / `promotionRequestId` de `orders`), no sólo la pantalla.
+La selección vale sólo para ese pedido; el siguiente pedido vuelve a la promo del día.
 Se revisa al abrir la app, al entrar a cada módulo, al volver de segundo plano, cada 30 s (cambio de día) y antes de enviar; si cambió, avisa los precios antes de enviar.
 Los pedidos ya enviados guardan el precio con el que se enviaron. PedidosYa no usa promociones. Agotado tiene prioridad sobre la promo.
 **Para cambiar productos o precios de una promo: editar sólo `js/promos.js`.**

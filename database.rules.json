@@ -280,6 +280,15 @@
         },
         "$other": {
           ".validate": false
+        },
+        "appliedPromotionId": {
+          ".validate": "newData.isString() && newData.parent().child('orderType').val() !== 'THIRD_PARTY' && (newData.val() === '' || newData.val() === (((now - 18000000) % 604800000) >= 518400000 ? 'wed' : (((now - 18000000) % 604800000) >= 432000000 ? 'tue' : (((now - 18000000) % 604800000) >= 345600000 ? 'mon' : ''))) || ((newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed') && newData.parent().child('promotionRequestId').exists() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('status').val() === 'CONSUMED' && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('requestedPromotionId').val() === newData.val() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('requestedById').val() === auth.uid && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('tableNumber').val() === newData.parent().child('tableNumber').val() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('consumedOrderId').val() === $orderId))"
+        },
+        "promotionRequestId": {
+          ".validate": "newData.isString() && newData.parent().child('appliedPromotionId').exists() && newData.parent().parent().parent().child('promotionRequests/' + newData.val() + '/consumedOrderId').val() === $orderId && newData.parent().parent().parent().child('promotionRequests/' + newData.val() + '/requestedById').val() === auth.uid"
+        },
+        "promotionAuthorizedByName": {
+          ".validate": "newData.isString() && newData.parent().child('promotionRequestId').exists() && newData.val() === newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('resolvedByName').val()"
         }
       }
     },
@@ -298,6 +307,106 @@
       "$k": {
         ".write": "(auth != null && root.child('users/' + auth.uid).child('active').val() === true && (root.child('users/' + auth.uid).child('roles/kitchen').val() === true || root.child('users/' + auth.uid).child('roles/admin').val() === true)) && !data.exists() && newData.exists()",
         ".validate": "newData.hasChildren(['ingredientId','to','at','dayKey'])"
+      }
+    },
+    "promotionRequests": {
+      ".read": "(auth != null && root.child('users/' + auth.uid).child('active').val() === true && root.child('users/' + auth.uid).child('roles/admin').val() === true)",
+      ".indexOn": [
+        "requestedAt",
+        "requestedById",
+        "status"
+      ],
+      "$rid": {
+        ".read": "(auth != null && root.child('users/' + auth.uid).child('active').val() === true) && data.child('requestedById').val() === auth.uid",
+        ".write": "(!data.exists() && (auth != null && root.child('users/' + auth.uid).child('active').val() === true && (root.child('users/' + auth.uid).child('roles/waiter').val() === true || root.child('users/' + auth.uid).child('roles/admin').val() === true)) && newData.child('requestedById').val() === auth.uid && newData.child('requestId').val() === $rid && newData.child('restaurantId').val() === 'takolandia' && newData.child('requestedAt').val() === now && newData.child('requestedByName').val() === root.child('users/' + auth.uid + '/displayName').val() && !newData.child('consumedAt').exists() && !newData.child('cancelledAt').exists() && !newData.child('expiredAt').exists() && ((newData.child('status').val() === 'PENDING' && !newData.child('direct').exists() && !newData.child('resolvedById').exists() && !newData.child('resolvedAt').exists() && !newData.child('resolvedByName').exists()) || ((auth != null && root.child('users/' + auth.uid).child('active').val() === true && root.child('users/' + auth.uid).child('roles/admin').val() === true) && newData.child('status').val() === 'APPROVED' && newData.child('direct').val() === true && newData.child('resolvedById').val() === auth.uid && newData.child('resolvedAt').val() === now && newData.child('resolvedByName').val() === root.child('users/' + auth.uid + '/displayName').val()))) || (data.exists() && (auth != null && root.child('users/' + auth.uid).child('active').val() === true && root.child('users/' + auth.uid).child('roles/admin').val() === true) && data.child('status').val() === 'PENDING' && data.child('requestedById').val() !== auth.uid && now < data.child('requestedAt').val() + 900000 && data.child('requestedAt').val() >= (now - ((now - 18000000) % 86400000)) && (newData.child('status').val() === 'APPROVED' || newData.child('status').val() === 'REJECTED') && newData.child('resolvedById').val() === auth.uid && newData.child('resolvedAt').val() === now && newData.child('resolvedByName').val() === root.child('users/' + auth.uid + '/displayName').val() && (newData.child('status').val() === 'REJECTED' || !newData.child('rejectionReason').exists())) || (data.exists() && (auth != null && root.child('users/' + auth.uid).child('active').val() === true) && data.child('requestedById').val() === auth.uid && (data.child('status').val() === 'PENDING' || data.child('status').val() === 'APPROVED') && newData.child('status').val() === 'CANCELLED' && newData.child('cancelledAt').val() === now && newData.child('cancelledById').val() === auth.uid) || (data.exists() && (auth != null && root.child('users/' + auth.uid).child('active').val() === true) && (data.child('requestedById').val() === auth.uid || (auth != null && root.child('users/' + auth.uid).child('active').val() === true && root.child('users/' + auth.uid).child('roles/admin').val() === true)) && data.child('status').val() === 'PENDING' && now >= data.child('requestedAt').val() + 900000 && newData.child('status').val() === 'EXPIRED' && newData.child('expiredAt').val() === now) || (data.exists() && (auth != null && root.child('users/' + auth.uid).child('active').val() === true && (root.child('users/' + auth.uid).child('roles/waiter').val() === true || root.child('users/' + auth.uid).child('roles/admin').val() === true)) && data.child('requestedById').val() === auth.uid && data.child('status').val() === 'APPROVED' && data.child('requestedAt').val() >= (now - ((now - 18000000) % 86400000)) && newData.child('status').val() === 'CONSUMED' && newData.child('consumedAt').val() === now && newData.parent().parent().child('orders/' + newData.child('consumedOrderId').val() + '/promotionRequestId').val() === $rid && !root.child('orders/' + newData.child('consumedOrderId').val()).exists())",
+        ".validate": "newData.hasChildren(['requestId','restaurantId','draftId','tableNumber','requestedById','requestedByName','requestedAt','businessDate','currentPromotionId','requestedPromotionId','status']) && ((newData.child('status').val() !== 'APPROVED' && newData.child('status').val() !== 'REJECTED' && newData.child('status').val() !== 'CONSUMED') || newData.hasChildren(['resolvedById','resolvedByName','resolvedAt'])) && (newData.child('status').val() !== 'CONSUMED' || newData.hasChildren(['consumedAt','consumedOrderId'])) && (!data.exists() || (data.child('restaurantId').exists() ? newData.child('restaurantId').val() === data.child('restaurantId').val() : !newData.child('restaurantId').exists())) && (!data.exists() || (data.child('requestId').exists() ? newData.child('requestId').val() === data.child('requestId').val() : !newData.child('requestId').exists())) && (!data.exists() || (data.child('draftId').exists() ? newData.child('draftId').val() === data.child('draftId').val() : !newData.child('draftId').exists())) && (!data.exists() || (data.child('tableNumber').exists() ? newData.child('tableNumber').val() === data.child('tableNumber').val() : !newData.child('tableNumber').exists())) && (!data.exists() || (data.child('requestedById').exists() ? newData.child('requestedById').val() === data.child('requestedById').val() : !newData.child('requestedById').exists())) && (!data.exists() || (data.child('requestedByName').exists() ? newData.child('requestedByName').val() === data.child('requestedByName').val() : !newData.child('requestedByName').exists())) && (!data.exists() || (data.child('requestedAt').exists() ? newData.child('requestedAt').val() === data.child('requestedAt').val() : !newData.child('requestedAt').exists())) && (!data.exists() || (data.child('businessDate').exists() ? newData.child('businessDate').val() === data.child('businessDate').val() : !newData.child('businessDate').exists())) && (!data.exists() || (data.child('currentPromotionId').exists() ? newData.child('currentPromotionId').val() === data.child('currentPromotionId').val() : !newData.child('currentPromotionId').exists())) && (!data.exists() || (data.child('requestedPromotionId').exists() ? newData.child('requestedPromotionId').val() === data.child('requestedPromotionId').val() : !newData.child('requestedPromotionId').exists())) && (!data.exists() || (data.child('reason').exists() ? newData.child('reason').val() === data.child('reason').val() : !newData.child('reason').exists())) && (!data.exists() || (data.child('direct').exists() ? newData.child('direct').val() === data.child('direct').val() : !newData.child('direct').exists())) && (!data.child('resolvedById').exists() || newData.child('resolvedById').val() === data.child('resolvedById').val()) && (!data.child('resolvedByName').exists() || newData.child('resolvedByName').val() === data.child('resolvedByName').val()) && (!data.child('resolvedAt').exists() || newData.child('resolvedAt').val() === data.child('resolvedAt').val()) && (!data.child('rejectionReason').exists() || newData.child('rejectionReason').val() === data.child('rejectionReason').val()) && (!data.child('cancelledAt').exists() || newData.child('cancelledAt').val() === data.child('cancelledAt').val()) && (!data.child('cancelledById').exists() || newData.child('cancelledById').val() === data.child('cancelledById').val()) && (!data.child('consumedAt').exists() || newData.child('consumedAt').val() === data.child('consumedAt').val()) && (!data.child('consumedOrderId').exists() || newData.child('consumedOrderId').val() === data.child('consumedOrderId').val()) && (!data.child('expiredAt').exists() || newData.child('expiredAt').val() === data.child('expiredAt').val()) && (!data.exists() || !data.child('items').exists() || newData.child('items').exists())",
+        "requestId": {
+          ".validate": "newData.isString()"
+        },
+        "restaurantId": {
+          ".validate": "newData.val() === 'takolandia'"
+        },
+        "draftId": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "tableNumber": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
+        },
+        "requestedById": {
+          ".validate": "newData.isString()"
+        },
+        "requestedByName": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "requestedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "businessDate": {
+          ".validate": "newData.isString() && newData.val().length === 10"
+        },
+        "currentPromotionId": {
+          ".validate": "newData.isString() && (newData.val() === '' || newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed')"
+        },
+        "requestedPromotionId": {
+          ".validate": "newData.isString() && (newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed')"
+        },
+        "reason": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "items": {
+          ".validate": "!data.exists() && newData.hasChildren()",
+          "$i": {
+            ".validate": "newData.hasChildren(['productName','quantity'])",
+            "productId": {
+              ".validate": "newData.isString()"
+            },
+            "productName": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "quantity": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "status": {
+          ".validate": "newData.val() === 'PENDING' || newData.val() === 'APPROVED' || newData.val() === 'REJECTED' || newData.val() === 'CANCELLED' || newData.val() === 'EXPIRED' || newData.val() === 'CONSUMED'"
+        },
+        "direct": {
+          ".validate": "newData.val() === true"
+        },
+        "resolvedById": {
+          ".validate": "newData.isString()"
+        },
+        "resolvedByName": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "resolvedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "rejectionReason": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "cancelledAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "cancelledById": {
+          ".validate": "newData.isString()"
+        },
+        "consumedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "consumedOrderId": {
+          ".validate": "newData.isString()"
+        },
+        "expiredAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

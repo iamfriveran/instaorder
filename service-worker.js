@@ -18,7 +18,7 @@
  * actualizar la app no borra órdenes.
  */
 
-const CACHE_VERSION = "instaorder-v1.6.0";
+const CACHE_VERSION = "instaorder-v1.7.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -45,6 +45,7 @@ const APP_SHELL = [
   "./js/waiter.js",
   "./js/whatsapp.js",
   "./js/promos.js",
+  "./js/promo-auth.js",
   "./assets/logo.png",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",

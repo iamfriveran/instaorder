@@ -189,3 +189,35 @@ Causa: PedidosYa cambió "1Por" por "1x" y "Cliente" por "Customer"; el lector n
 - ✅ Teléfono con zona Asia/Tokyo (jueves local) usa el miércoles de Ecuador.
 - ✅ Regresión: 37/37, WhatsApp, desechables, solo imagen, marcar servida, bebidas, atajo 🏠, PedidosYa/OCR (#148 sin cambios), ingredientes.
 - [ ] Verificar en teléfonos reales (Android/iPhone) tras publicar.
+
+## v1.6.1 — Selección manual de promo en mesa igual que WhatsApp (17-dic-2026, modo demo, reloj simulado)
+- ✅ Auto: lunes/martes/miércoles/jueves → Lunes/Martes/Miércoles/Sin promo en verde.
+- ✅ Sin candados; jueves + Lunes → advertencia idéntica a WhatsApp (mismo componente). Cancelar: sigue Sin promo y precios normales. Sí, aplicar: Lunes en verde, Quesadilla Res $2.00; Taco Birria normal.
+- ✅ Martes y Miércoles fuera de fecha: advertencia y se aplican tras confirmar.
+- ✅ Revisión: se mantienen promo manual, cantidades (2×) y nota ("Sin cebolla"); volver, segundo plano y 40 s de temporizadores no la reinician.
+- ✅ ENVIAR no la rechaza ni restablece; orden guardada con Quesadilla Res $2.00 ×2.
+- ✅ Nuevo pedido en la mesa → vuelve a Sin promo (día actual). Otra mesa y WhatsApp no se ven afectados. Dos meseros (dos teléfonos): la selección de uno no afecta al otro.
+- ✅ Promo elegida con el pedido aún vacío se conserva al agregar productos.
+- ✅ Res agotada con Miércoles manual: Taco Carne de Res sigue bloqueado.
+- ✅ Cambio real de día (23:59 → 00:00) vuelve a la promo automática del nuevo día con aviso.
+- ✅ Historial intacto. Regresión: 41/41 promos, 37/37, WhatsApp, desechables, marcar servida, bebidas, PedidosYa/OCR, ingredientes.
+
+## v1.7.0 — Autorización de promociones excepcionales en mesa (17-dic-2026, modo demo usuarios, reloj simulado martes 15-dic)
+Usuarios de prueba: Francisco (Admin), Ana (Admin), Carlos (Mesero). 37/37 comprobaciones:
+- ✅ Martes se aplica solo, sin aprobación. Mesero elige Miércoles → "AUTORIZACIÓN REQUERIDA" (hoy corresponde: Martes — Burritos clásicos a $2.00), motivo opcional, CANCELAR / SOLICITAR APROBACIÓN.
+- ✅ CANCELAR no crea nada. SOLICITAR crea 1 solicitud PENDING (motivo, mesa, productos elegibles). Doble toque y otra promo durante la espera no crean duplicados.
+- ✅ Mientras está pendiente: precios sin cambio, puede seguir agregando productos; ENVIAR avisa y no envía.
+- ✅ Mesero NO puede aprobar su propia solicitud, ponerla APPROVED directamente ni crear una aplicación directa (rechazado).
+- ✅ Admin: contador AUTORIZACIONES (1) y aviso fijo en tiempo real; otro Admin que abre la app después ve la pendiente; detalle completo (mesa, mesero e id, borrador, fecha/hora, día en Ecuador, promo actual y solicitada, motivo, productos).
+- ✅ Aprobar → el mesero recibe "PROMOCIÓN AUTORIZADA · Autorizado por: Francisco"; Miércoles en verde; Taco Pollo $1.00; cantidades conservadas.
+- ✅ Segundo Admin con pantalla vieja no puede rechazar algo ya aprobado (la primera resolución gana).
+- ✅ Envío: orden con appliedPromotionId "wed", promotionRequestId y "autorizada por Francisco"; la solicitud pasa a CONSUMED en la misma escritura; no se puede reutilizar.
+- ✅ Nuevo pedido en la mesa → vuelve a Martes.
+- ✅ Rechazo con motivo → "PROMOCIÓN NO AUTORIZADA"; sigue Martes; producto y nota intactos.
+- ✅ Cancelada → no se puede aprobar. A los 16 min → EXPIRADA en todos los dispositivos y no se puede aprobar.
+- ✅ Sin conexión: no se simula el envío de la solicitud ni cambia la promo.
+- ✅ Admin en modo mesero: confirmación "Sí, aplicar" y queda registrada como "Aplicada por Admin".
+- ✅ Historial de autorizaciones (todas, sólo lectura) y filtro por mesero; pedido enviado sin cambios.
+- ✅ Regresión: promos 41/41, selección manual 24/24, 37/37, WhatsApp, desechables, solo imagen, marcar servida, bebidas, usuarios, atajo 🏠, PedidosYa/OCR, ingredientes.
+- [ ] PENDIENTE: probar las reglas de Firebase (database.rules.json) en el proyecto real: el emulador de Firebase no se puede descargar en este entorno. En modo demo se simulan con la misma lógica.
+- [ ] PENDIENTE: probar en teléfonos reales (Android/iPhone).

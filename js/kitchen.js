@@ -9,6 +9,7 @@
  * al mesero que la tomó.
  */
 
+import { promoLabel } from "./promos.js";
 import { dataService, dayKeyOf } from "../firebase-service.js";
 import { state, activeCooks, allWaiters, can } from "./state.js";
 import { go } from "./router.js";
@@ -422,6 +423,7 @@ function renderHist() {
           <span>Mesero: ${esc(o.waiterName)}</span>
           <span>${fmtDateTime(o.sentAt)}</span>
           <span>Productos: ${o.itemCount ?? o.items.length}</span>
+          ${o.promotionRequestId ? `<span class="h-promo-exc">🛡️ Promo excepcional: ${esc(promoLabel(o.appliedPromotionId))}</span>` : ""}
           ${x && o.preparationMinutes ? `<span>Preparación asignada: ${o.preparationMinutes} min</span>` : ""}
           ${late ? `<span class="txt-late">Atrasada ${fmtDuration(o.completedAt - o.targetReadyAt)}</span>` : ""}
         </div>
@@ -434,7 +436,9 @@ function renderHist() {
           <div><small>Tipo</small>${x ? `Externo · ${esc(PLATFORM_LABELS[o.sourcePlatform] || o.sourcePlatform)}` : "Interno · Mesa"}</div>
           ${x ? `<div><small>Orden externa</small>#${esc(o.platformOrderNumber)}</div><div><small>Cliente</small>${esc(o.customerName || "—")}${o.customerPhone ? ` · ${esc(o.customerPhone)}` : ""}</div>
                  ${wa && typeof o.totalAmount === "number" ? `<div><small>Total cobrado</small><b>$${o.totalAmount.toFixed(2)}</b>${o.extraCharge ? ` (incluye $${Number(o.extraCharge).toFixed(2)} de envío/desechables)` : ""}${o.totalText ? `<br><small>${esc(o.totalText)}</small>` : ""}</div>` : ""}`
-            : `<div><small>Mesa</small>${tableLabel(o.tableNumber)}</div>`}
+            : `<div><small>Mesa</small>${tableLabel(o.tableNumber)}</div>
+               ${o.appliedPromotionId ? `<div><small>Promoción del pedido</small>${esc(promoLabel(o.appliedPromotionId))}</div>` : ""}
+               ${o.promotionRequestId ? `<div><small>Promoción excepcional</small>🛡️ Autorizada por <b>${esc(o.promotionAuthorizedByName || "—")}</b><br><small>${esc(o.promotionRequestId)}</small></div>` : ""}`}
           <div><small>ID INSTAOrder</small>${esc(o.orderId)}${o.orderNumber ? ` (#${o.orderNumber})` : ""}</div>
           <div><small>${x ? "Ingresada por" : "Mesero"}</small>${esc(o.enteredBy?.name || o.waiterName)}</div>
           <div><small>Creada</small>${fmtDateTime(o.createdAt)}</div>

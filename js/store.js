@@ -74,7 +74,8 @@ export function getDraft(table) {
 
 export function saveDraft(table, draft) {
   const all = getDrafts();
-  if (!draft || (!draft.items?.length && !draft.generalNotes?.trim() && !draft.correctionOf)) delete all[table];
+  // Un pedido vacío se borra, salvo que tenga una solicitud/autorización de promoción en curso.
+  if (!draft || (!draft.items?.length && !draft.generalNotes?.trim() && !draft.correctionOf && !draft.promoReq && !draft.promoAuth)) delete all[table];
   else all[table] = { ...draft, updatedAt: Date.now() };
   write(K.drafts, all);
 }
