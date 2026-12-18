@@ -18,7 +18,7 @@
  * actualizar la app no borra órdenes.
  */
 
-const CACHE_VERSION = "instaorder-v1.7.1";
+const CACHE_VERSION = "instaorder-v1.8.0";
 const APP_SHELL = [
   "./",
   "./index.html",

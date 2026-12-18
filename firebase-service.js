@@ -563,6 +563,9 @@ class DataService {
       referencePrice: typeof it.referencePrice === "number" ? it.referencePrice : null,
       notes: (it.notes || "").trim(),
       prepared: false,
+      // Promoción aplicada a la línea (pedidos en mesa). Las reglas verifican producto, precio y vigencia.
+      ...(!external && it.promotionId ? { promotionId: it.promotionId, promotionName: String(it.promotionName || "").slice(0, 120) } : {}),
+      ...(!external && it.comboId ? { comboId: it.comboId, comboName: String(it.comboName || "").slice(0, 120), comboPrice: it.comboPrice } : {}),
     }));
     return {
       schemaVersion: 1,
@@ -600,7 +603,8 @@ class DataService {
       createdAt: now,
       // Promoción aplicada al pedido en mesa (precios referenciales). Si es de otro día,
       // lleva la solicitud aprobada que la autoriza (las reglas lo verifican).
-      ...(promo && !external ? { appliedPromotionId: promo.appliedPromotionId || "" } : {}),
+      ...(promo && !external && promo.appliedPromotionId !== undefined ? { appliedPromotionId: promo.appliedPromotionId || "" } : {}),
+      ...(promo && !external && promo.exceptionPromotionId ? { exceptionPromotionId: promo.exceptionPromotionId } : {}),
       ...(promo && !external && promo.promotionRequestId ? { promotionRequestId: promo.promotionRequestId, promotionAuthorizedByName: promo.promotionAuthorizedByName || "" } : {}),
     };
   }

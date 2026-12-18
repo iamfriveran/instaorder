@@ -17,7 +17,7 @@ import { appHeader, demoNotice } from "./components.js";
 import { getWaiter } from "./store.js";
 import { playAlert, vibrate } from "./sound.js";
 import { $, esc, toast, dialog, confirmDialog, fmtTime, tableLabel } from "./ui.js";
-import { PROMOS, REQUEST_TTL_MS, REQUEST_STATUS, effectiveStatus, dayNameOf, promoLabel } from "./promos.js";
+import { promotionById, REQUEST_TTL_MS, REQUEST_STATUS, effectiveStatus, dayNameOf, promoLabel } from "./promos.js";
 
 let requests = {};
 let unwatch = null;
@@ -139,8 +139,8 @@ function card(r, now) {
       <dt>Pedido</dt><dd>${r.consumedOrderId ? `<b>${esc(r.consumedOrderId)}</b>` : `borrador ${esc(r.draftId)}`}</dd>
       <dt>Solicitada</dt><dd>${esc(fmtDate(r.requestedAt))} ${esc(fmtTime(r.requestedAt))}</dd>
       <dt>Día en Ecuador</dt><dd>${esc(dayNameOf(r.businessDate))} ${esc(r.businessDate)}</dd>
-      <dt>Promoción aplicada</dt><dd>${esc(promoLabel(r.currentPromotionId))}</dd>
-      <dt>Promoción solicitada</dt><dd><b>${esc(PROMOS[r.requestedPromotionId]?.icon || "")} ${esc(promoLabel(r.requestedPromotionId))}</b></dd>
+      <dt>Promoción de hoy</dt><dd>${esc(promoLabel(r.currentPromotionId))}</dd>
+      <dt>Promoción solicitada</dt><dd><b>${esc(promotionById(r.requestedPromotionId)?.icon || "")} ${esc(promotionById(r.requestedPromotionId)?.name || "")}</b><br><small>${esc(promoLabel(r.requestedPromotionId))}</small></dd>
       ${r.reason ? `<dt>Motivo</dt><dd>${esc(r.reason)}</dd>` : ""}
       ${r.items ? `<dt>Productos elegibles</dt><dd>${Object.values(r.items).map((i) => `${i.quantity}× ${esc(i.productName)}`).join(" · ")}</dd>` : ""}
       ${r.resolvedAt ? `<dt>${r.status === "REJECTED" ? "Rechazada por" : "Autorizada por"}</dt><dd><b>${esc(r.resolvedByName)}</b> · ${esc(fmtDate(r.resolvedAt))} ${esc(fmtTime(r.resolvedAt))}</dd>` : ""}

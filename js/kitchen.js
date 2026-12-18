@@ -19,6 +19,7 @@ import { playAlert, audioReady, unlockAudio, keepScreenOn } from "./sound.js";
 import {
   $, esc, toast, dialog, confirmDialog, tableLabel, fmtTime, fmtDateTime, fmtDuration, orderLabel,
   isExternal, orderTitle, PLATFORM_LABELS,
+  fmtRefPrice,
 } from "./ui.js";
 
 const expanded = new Set();     // tarjetas con detalle abierto
@@ -46,13 +47,16 @@ function productDesc(it) {
   return it.description || state.catalog.products.find((p) => p.id === it.productId)?.description || "";
 }
 
-function itemsHtml(o, interactive) {
+function itemsHtml(o, interactive, history = false) {
   return `<ul class="k-items">${o.items.map((it, i) => `
     <li class="k-item ${interactive && it.prepared ? "done" : ""}">
       ${interactive ? `<button class="k-check" data-action="prep" data-id="${esc(o.orderId)}" data-i="${i}"
         aria-label="Marcar preparado" aria-pressed="${it.prepared ? "true" : "false"}">${it.prepared ? "✓" : ""}</button>` : ""}
       <div class="k-item-body">
         <div class="k-item-name"><b>${it.quantity} ×</b> ${esc(it.productName.toUpperCase())}${isDrinkItem(it) ? ' <span class="k-drink">🥤 bebida</span>' : ""}</div>
+        ${it.comboName ? `<div class="k-combo">🎁 COMBO: ${esc(it.comboName)}</div>` : ""}
+        ${history && it.promotionName && !it.comboName ? `<div class="k-combo">🎉 ${esc(it.promotionName)}${typeof it.referencePrice === "number" ? ` · ${esc(fmtRefPrice(it.referencePrice))}` : ""}</div>` : ""}
+        ${history && it.comboName && typeof it.comboPrice === "number" ? `<div class="k-combo-price">${esc(fmtRefPrice(it.comboPrice))} el combo</div>` : ""}
         ${productDesc(it) ? `<div class="k-desc">${esc(productDesc(it))}</div>` : ""}
         ${it.notes ? `<div class="k-note">➤ ${esc(it.notes)}</div>` : ""}
       </div>
@@ -423,7 +427,7 @@ function renderHist() {
           <span>Mesero: ${esc(o.waiterName)}</span>
           <span>${fmtDateTime(o.sentAt)}</span>
           <span>Productos: ${o.itemCount ?? o.items.length}</span>
-          ${o.promotionRequestId ? `<span class="h-promo-exc">🛡️ Promo excepcional: ${esc(promoLabel(o.appliedPromotionId))}</span>` : ""}
+          ${o.promotionRequestId ? `<span class="h-promo-exc">🛡️ Promo excepcional: ${esc(promoLabel(o.exceptionPromotionId || o.appliedPromotionId))}</span>` : ""}
           ${x && o.preparationMinutes ? `<span>Preparación asignada: ${o.preparationMinutes} min</span>` : ""}
           ${late ? `<span class="txt-late">Atrasada ${fmtDuration(o.completedAt - o.targetReadyAt)}</span>` : ""}
         </div>
@@ -438,7 +442,8 @@ function renderHist() {
                  ${wa && typeof o.totalAmount === "number" ? `<div><small>Total cobrado</small><b>$${o.totalAmount.toFixed(2)}</b>${o.extraCharge ? ` (incluye $${Number(o.extraCharge).toFixed(2)} de envío/desechables)` : ""}${o.totalText ? `<br><small>${esc(o.totalText)}</small>` : ""}</div>` : ""}`
             : `<div><small>Mesa</small>${tableLabel(o.tableNumber)}</div>
                ${o.appliedPromotionId ? `<div><small>Promoción del pedido</small>${esc(promoLabel(o.appliedPromotionId))}</div>` : ""}
-               ${o.promotionRequestId ? `<div><small>Promoción excepcional</small>🛡️ Autorizada por <b>${esc(o.promotionAuthorizedByName || "—")}</b><br><small>${esc(o.promotionRequestId)}</small></div>` : ""}`}
+               ${[...new Set(o.items.filter((i) => i.promotionName).map((i) => i.promotionName))].length ? `<div><small>Promociones aplicadas</small>${esc([...new Set(o.items.filter((i) => i.promotionName).map((i) => i.promotionName))].join(", "))}</div>` : ""}
+               ${o.promotionRequestId ? `<div><small>Promoción excepcional</small>🛡️ ${esc(promoLabel(o.exceptionPromotionId || o.appliedPromotionId))} · autorizada por <b>${esc(o.promotionAuthorizedByName || "—")}</b><br><small>${esc(o.promotionRequestId)}</small></div>` : ""}`}
           <div><small>ID INSTAOrder</small>${esc(o.orderId)}${o.orderNumber ? ` (#${o.orderNumber})` : ""}</div>
           <div><small>${x ? "Ingresada por" : "Mesero"}</small>${esc(o.enteredBy?.name || o.waiterName)}</div>
           <div><small>Creada</small>${fmtDateTime(o.createdAt)}</div>
@@ -451,7 +456,7 @@ function renderHist() {
           <div><small>Tiempo de preparación</small>${o.completedAt && o.acceptedAt ? fmtDuration(o.completedAt - o.acceptedAt) : "—"}</div>
           <div><small>${x ? "Despacho confirmado" : "Alerta aceptada por mesero"}</small>${o.waiterNotification?.acknowledgedAt ? `${fmtDateTime(o.waiterNotification.acknowledgedAt)}${o.waiterNotification.acknowledgedBy?.name ? ` · ${esc(o.waiterNotification.acknowledgedBy.name)}` : ""}` : NOTIF_TXT[o.waiterNotification?.status] || "—"}</div>
         </div>
-        ${itemsHtml(o, false)}
+        ${itemsHtml(o, false, true)}
         <details class="h-events"><summary>Registro de eventos (${events.length})</summary>
           <ol>${events.map((ev) => `<li><b>${fmtDateTime(ev.at)}</b> · ${EVENT_TXT[ev.type] || esc(ev.type)}${ev.byName ? ` · ${esc(ev.byName)}` : ""}</li>`).join("")}</ol>
         </details>

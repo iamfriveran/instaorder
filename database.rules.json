@@ -147,7 +147,7 @@
         },
         "items": {
           "$i": {
-            ".validate": "newData.hasChildren(['productName','quantity'])",
+            ".validate": "newData.hasChildren(['productName','quantity']) && (!newData.child('promotionId').exists() || !(newData.child('promotionId').val() === 'thu-2quesadillas' || newData.child('promotionId').val() === 'thu-2burritos' || newData.child('promotionId').val() === 'thu-2gratinados' || newData.child('promotionId').val() === 'thu-3tacos') || newData.hasChildren(['comboId','comboName','comboPrice']))",
             "productId": {
               ".validate": "newData.isString()"
             },
@@ -161,7 +161,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
             },
             "referencePrice": {
-              ".validate": "newData.isNumber()"
+              ".validate": "newData.isNumber() && (!newData.parent().child('promotionId').exists() || (newData.parent().child('promotionId').val() === 'mon' && newData.val() === 2) || (newData.parent().child('promotionId').val() === 'tue' && newData.val() === 2) || (newData.parent().child('promotionId').val() === 'wed' && newData.val() === 1) || (newData.parent().child('promotionId').val() === 'thu-bandeja-carnal' && newData.val() === 12) || (newData.parent().child('promotionId').val() === 'thu-bandejalandia' && newData.val() === 9))"
             },
             "notes": {
               ".validate": "newData.isString() && newData.val().length <= 300"
@@ -175,6 +175,21 @@
             },
             "$other": {
               ".validate": false
+            },
+            "promotionId": {
+              ".validate": "newData.isString() && newData.parent().parent().parent().child('orderType').val() !== 'THIRD_PARTY' && ((newData.val() === 'mon' && (newData.parent().child('productId').val() === 'p-quesadilla-res' || newData.parent().child('productId').val() === 'p-quesadilla-pollo' || newData.parent().child('productId').val() === 'p-quesadilla-pastor')) || (newData.val() === 'tue' && (newData.parent().child('productId').val() === 'p-burrito-clasico-res' || newData.parent().child('productId').val() === 'p-burrito-clasico-pollo' || newData.parent().child('productId').val() === 'p-burrito-clasico-pastor')) || (newData.val() === 'wed' && (newData.parent().child('productId').val() === 'p-taco-carne-de-res' || newData.parent().child('productId').val() === 'p-taco-pollo' || newData.parent().child('productId').val() === 'p-taco-al-pastor')) || (newData.val() === 'thu-2quesadillas' && (newData.parent().child('productId').val() === 'p-quesadilla-res' || newData.parent().child('productId').val() === 'p-quesadilla-pollo' || newData.parent().child('productId').val() === 'p-quesadilla-pastor')) || (newData.val() === 'thu-2burritos' && (newData.parent().child('productId').val() === 'p-burrito-clasico-res' || newData.parent().child('productId').val() === 'p-burrito-clasico-pollo' || newData.parent().child('productId').val() === 'p-burrito-clasico-pastor')) || (newData.val() === 'thu-2gratinados' && (newData.parent().child('productId').val() === 'p-burrito-gratinado-res' || newData.parent().child('productId').val() === 'p-burrito-gratinado-pollo' || newData.parent().child('productId').val() === 'p-burrito-gratinado-pastor')) || (newData.val() === 'thu-3tacos' && (newData.parent().child('productId').val() === 'p-taco-carne-de-res' || newData.parent().child('productId').val() === 'p-taco-pollo' || newData.parent().child('productId').val() === 'p-taco-al-pastor')) || (newData.val() === 'thu-bandeja-carnal' && (newData.parent().child('productId').val() === 'p-bandeja-carnal')) || (newData.val() === 'thu-bandejalandia' && (newData.parent().child('productId').val() === 'p-bandejalandia'))) && (((newData.val() === 'mon' && (((now - 18000000) % 604800000) >= 345600000 && ((now - 18000000) % 604800000) < 432000000)) || (newData.val() === 'tue' && (((now - 18000000) % 604800000) >= 432000000 && ((now - 18000000) % 604800000) < 518400000)) || (newData.val() === 'wed' && (((now - 18000000) % 604800000) >= 518400000 && ((now - 18000000) % 604800000) < 604800000)) || (newData.val() === 'thu-2quesadillas' && (((now - 18000000) % 604800000) >= 0 && ((now - 18000000) % 604800000) < 86400000)) || (newData.val() === 'thu-2burritos' && (((now - 18000000) % 604800000) >= 0 && ((now - 18000000) % 604800000) < 86400000)) || (newData.val() === 'thu-2gratinados' && (((now - 18000000) % 604800000) >= 0 && ((now - 18000000) % 604800000) < 86400000)) || (newData.val() === 'thu-3tacos' && (((now - 18000000) % 604800000) >= 0 && ((now - 18000000) % 604800000) < 86400000)) || (newData.val() === 'thu-bandeja-carnal' && (((now - 18000000) % 604800000) >= 0 && ((now - 18000000) % 604800000) < 86400000)) || (newData.val() === 'thu-bandejalandia' && (((now - 18000000) % 604800000) >= 0 && ((now - 18000000) % 604800000) < 86400000))) || (newData.parent().parent().parent().child('promotionRequestId').exists() && newData.val() === newData.parent().parent().parent().child('exceptionPromotionId').val()))"
+            },
+            "promotionName": {
+              ".validate": "newData.isString() && newData.val().length <= 120 && newData.parent().child('promotionId').exists()"
+            },
+            "comboId": {
+              ".validate": "newData.isString() && newData.val().length <= 40 && (newData.parent().child('promotionId').val() === 'thu-2quesadillas' || newData.parent().child('promotionId').val() === 'thu-2burritos' || newData.parent().child('promotionId').val() === 'thu-2gratinados' || newData.parent().child('promotionId').val() === 'thu-3tacos')"
+            },
+            "comboName": {
+              ".validate": "newData.isString() && newData.val().length <= 120 && newData.parent().child('comboId').exists()"
+            },
+            "comboPrice": {
+              ".validate": "newData.isNumber() && newData.parent().child('comboId').exists() && !newData.parent().child('referencePrice').exists() && ((newData.parent().child('promotionId').val() === 'thu-2quesadillas' && newData.val() === 5) || (newData.parent().child('promotionId').val() === 'thu-2burritos' && newData.val() === 5) || (newData.parent().child('promotionId').val() === 'thu-2gratinados' && newData.val() === 6) || (newData.parent().child('promotionId').val() === 'thu-3tacos' && newData.val() === 5))"
             }
           }
         },
@@ -285,10 +300,13 @@
           ".validate": "newData.isString() && newData.parent().child('orderType').val() !== 'THIRD_PARTY' && (newData.val() === '' || newData.val() === (((now - 18000000) % 604800000) >= 518400000 ? 'wed' : (((now - 18000000) % 604800000) >= 432000000 ? 'tue' : (((now - 18000000) % 604800000) >= 345600000 ? 'mon' : ''))) || ((newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed') && newData.parent().child('promotionRequestId').exists() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('status').val() === 'CONSUMED' && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('requestedPromotionId').val() === newData.val() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('requestedById').val() === auth.uid && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('tableNumber').val() === newData.parent().child('tableNumber').val() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('consumedOrderId').val() === $orderId))"
         },
         "promotionRequestId": {
-          ".validate": "newData.isString() && newData.parent().child('appliedPromotionId').exists() && newData.parent().parent().parent().child('promotionRequests/' + newData.val() + '/consumedOrderId').val() === $orderId && newData.parent().parent().parent().child('promotionRequests/' + newData.val() + '/requestedById').val() === auth.uid"
+          ".validate": "newData.isString() && (newData.parent().child('appliedPromotionId').exists() || newData.parent().child('exceptionPromotionId').exists()) && newData.parent().parent().parent().child('promotionRequests/' + newData.val() + '/consumedOrderId').val() === $orderId && newData.parent().parent().parent().child('promotionRequests/' + newData.val() + '/requestedById').val() === auth.uid"
         },
         "promotionAuthorizedByName": {
           ".validate": "newData.isString() && newData.parent().child('promotionRequestId').exists() && newData.val() === newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('resolvedByName').val()"
+        },
+        "exceptionPromotionId": {
+          ".validate": "newData.isString() && (newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed' || newData.val() === 'thu-2quesadillas' || newData.val() === 'thu-2burritos' || newData.val() === 'thu-2gratinados' || newData.val() === 'thu-3tacos' || newData.val() === 'thu-bandeja-carnal' || newData.val() === 'thu-bandejalandia') && newData.parent().child('orderType').val() !== 'THIRD_PARTY' && newData.parent().child('promotionRequestId').exists() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('status').val() === 'CONSUMED' && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('requestedPromotionId').val() === newData.val() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('requestedById').val() === auth.uid && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('tableNumber').val() === newData.parent().child('tableNumber').val() && newData.parent().parent().parent().child('promotionRequests/' + newData.parent().child('promotionRequestId').val()).child('consumedOrderId').val() === $orderId"
         }
       }
     },
@@ -345,10 +363,10 @@
           ".validate": "newData.isString() && newData.val().length === 10"
         },
         "currentPromotionId": {
-          ".validate": "newData.isString() && (newData.val() === '' || newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed')"
+          ".validate": "newData.isString() && (newData.val() === '' || (newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed' || newData.val() === 'thu-2quesadillas' || newData.val() === 'thu-2burritos' || newData.val() === 'thu-2gratinados' || newData.val() === 'thu-3tacos' || newData.val() === 'thu-bandeja-carnal' || newData.val() === 'thu-bandejalandia'))"
         },
         "requestedPromotionId": {
-          ".validate": "newData.isString() && (newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed')"
+          ".validate": "newData.isString() && (newData.val() === 'mon' || newData.val() === 'tue' || newData.val() === 'wed' || newData.val() === 'thu-2quesadillas' || newData.val() === 'thu-2burritos' || newData.val() === 'thu-2gratinados' || newData.val() === 'thu-3tacos' || newData.val() === 'thu-bandeja-carnal' || newData.val() === 'thu-bandejalandia')"
         },
         "reason": {
           ".validate": "newData.isString() && newData.val().length <= 200"

@@ -30,27 +30,67 @@ export function effectiveStatus(req, now = Date.now()) {
 const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 /** Nombre del día (Ecuador) de una fecha "YYYY-MM-DD". */
 export const dayNameOf = (key) => { const [y, m, d] = String(key).split("-").map(Number); return y ? DAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] : ""; };
-export const promoLabel = (id) => (PROMOS[id] ? `${PROMOS[id].short} — ${PROMOS[id].title} a $${PROMOS[id].price.toFixed(2)}` : "Sin promo");
-
-/** Las claves (mon/tue/wed) se conservan por compatibilidad con borradores de WhatsApp ya guardados. */
-export const PROMOS = {
-  mon: {
-    id: "mon", promoId: "lunes-quesadillas", weekday: 1, label: "Lunes de Quesadilla", short: "Lunes", icon: "🧀",
-    title: "Quesadillas", price: 2,
-    ids: ["p-quesadilla-res", "p-quesadilla-pollo", "p-quesadilla-pastor"],
-  },
-  tue: {
-    id: "tue", promoId: "martes-burritos-clasicos", weekday: 2, label: "Martes de Burritos", short: "Martes", icon: "🌯",
-    title: "Burritos clásicos", price: 2,
-    ids: ["p-burrito-clasico-res", "p-burrito-clasico-pollo", "p-burrito-clasico-pastor"],
-  },
-  wed: {
-    id: "wed", promoId: "miercoles-tacos", weekday: 3, label: "Miércoles de Tacos", short: "Miércoles", icon: "🌮",
-    title: "Tacos", price: 1,
-    ids: ["p-taco-carne-de-res", "p-taco-pollo", "p-taco-al-pastor"],
-  },
+export const promoLabel = (id) => {
+  const p = promotionById(id);
+  if (!p) return "Sin promo";
+  return p.type === "combo" || p.day === 4 ? `${p.short} — ${p.title} por $${p.price.toFixed(2)}${p.type === "combo" ? " en total" : ""}` : `${p.short} — ${p.title} a $${p.price.toFixed(2)}`;
 };
-// (El catálogo no tiene variantes; si se agregan, listar aquí sus ids como productos elegibles.)
+
+/**
+ * CATÁLOGO ÚNICO DE PROMOCIONES (pedidos en mesa y, para lunes–miércoles, WhatsApp).
+ *  type "unit":  precio promocional por unidad para los productos listados.
+ *  type "combo": un grupo de `quantity` productos elegibles por `price` EN TOTAL.
+ *  day: 1 = lunes … 4 = jueves (zona America/Guayaquil).
+ *  status "active" | "inactive". Fuera de su día requiere autorización de un Admin.
+ * Los ids de productos son los reales del catálogo. Para agregar una promoción basta
+ * con añadirla aquí (y su precio/productos en database.rules.json, que lo verifica).
+ * IMPORTANTE: mismos ids, productos y precios en database.rules.json.
+ */
+const Q3 = ["p-quesadilla-res", "p-quesadilla-pollo", "p-quesadilla-pastor"];
+const BC3 = ["p-burrito-clasico-res", "p-burrito-clasico-pollo", "p-burrito-clasico-pastor"];
+const BG3 = ["p-burrito-gratinado-res", "p-burrito-gratinado-pollo", "p-burrito-gratinado-pastor"];
+const T3 = ["p-taco-carne-de-res", "p-taco-pollo", "p-taco-al-pastor"];
+export const PROMOTIONS = [
+  { id: "mon", day: 1, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🧀",
+    name: "LUNES DE QUESADILLAS", label: "Lunes de Quesadilla", short: "Lunes", title: "Quesadillas", price: 2, ids: Q3,
+    conditions: "Precio por unidad. Sólo quesadillas de res, pollo o pastor." },
+  { id: "tue", day: 2, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🌯",
+    name: "MARTES DE BURRITOS CLÁSICOS", label: "Martes de Burritos", short: "Martes", title: "Burritos clásicos", price: 2, ids: BC3,
+    conditions: "Precio por unidad. Sólo burritos clásicos de res, pollo o pastor (no gratinados)." },
+  { id: "wed", day: 3, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🌮",
+    name: "MIÉRCOLES DE TACOS", label: "Miércoles de Tacos", short: "Miércoles", title: "Tacos", price: 1, ids: T3,
+    conditions: "Precio por unidad. Sólo tacos de res, pollo o pastor." },
+  { id: "thu-2quesadillas", day: 4, type: "combo", status: "active", requiresAuthorizationOffDay: true, icon: "🧀",
+    name: "2 QUESADILLAS POR $5.00", short: "Jueves", title: "2 quesadillas", quantity: 2, price: 5, ids: Q3,
+    conditions: "Combo de 2 quesadillas (res, pollo o pastor). $5.00 en total." },
+  { id: "thu-2burritos", day: 4, type: "combo", status: "active", requiresAuthorizationOffDay: true, icon: "🌯",
+    name: "2 BURRITOS CLÁSICOS POR $5.00", short: "Jueves", title: "2 burritos clásicos", quantity: 2, price: 5, ids: BC3,
+    conditions: "Combo de 2 burritos clásicos (res, pollo o pastor). $5.00 en total." },
+  { id: "thu-2gratinados", day: 4, type: "combo", status: "active", requiresAuthorizationOffDay: true, icon: "🧀",
+    name: "2 BURRITOS GRATINADOS POR $6.00", short: "Jueves", title: "2 burritos gratinados", quantity: 2, price: 6, ids: BG3,
+    conditions: "Combo de 2 burritos gratinados (res, pollo o pastor). $6.00 en total." },
+  { id: "thu-3tacos", day: 4, type: "combo", status: "active", requiresAuthorizationOffDay: true, icon: "🌮",
+    name: "3 TACOS POR $5.00", short: "Jueves", title: "3 tacos", quantity: 3, price: 5, ids: T3,
+    conditions: "Combo de 3 tacos (res, pollo o pastor). $5.00 en total." },
+  { id: "thu-bandeja-carnal", day: 4, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🍱",
+    name: "BANDEJA CARNAL A $12.00", short: "Jueves", title: "Bandeja Carnal", price: 12, ids: ["p-bandeja-carnal"],
+    conditions: "Bandeja Carnal con su composición normal del catálogo. Precio por bandeja." },
+  { id: "thu-bandejalandia", day: 4, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🍱",
+    name: "BANDEJALANDIA A $9.00", short: "Jueves", title: "Bandejalandia", price: 9, ids: ["p-bandejalandia"],
+    conditions: "Bandejalandia con su composición normal del catálogo. Precio por bandeja." },
+];
+export const PROMO_DAYS = [
+  { day: 1, name: "Lunes", title: "LUNES DE QUESADILLAS" },
+  { day: 2, name: "Martes", title: "MARTES DE BURRITOS CLÁSICOS" },
+  { day: 3, name: "Miércoles", title: "MIÉRCOLES DE TACOS" },
+  { day: 4, name: "Jueves", title: "JUEVES DE COMBOS" },
+];
+export const promotionById = (id) => PROMOTIONS.find((p) => p.id === id) || null;
+/** Promociones activas HOY en Ecuador (ids). */
+export const todayPromotionIds = (date) => { const wd = restaurantWeekday(date); return PROMOTIONS.filter((p) => p.day === wd && p.status === "active").map((p) => p.id); };
+
+/** Vista de compatibilidad: promociones unitarias lunes–miércoles (usada por WhatsApp). */
+export const PROMOS = Object.fromEntries(PROMOTIONS.filter((p) => ["mon", "tue", "wed"].includes(p.id)).map((p) => [p.id, { ...p, weekday: p.day }]));
 
 const WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
@@ -108,10 +148,16 @@ export function syncDraftPromo(d) {
  */
 export async function confirmPromoChoice(day) {
   const today = todayPromoId();
-  if (!day || day === today) return true;
-  const p = PROMOS[day];
+  if (!day || day === today || todayPromotionIds().includes(day)) return true;
+  const todayDay = PROMO_DAYS.find((g) => g.day === restaurantWeekday());
+  const todayText = todayPromotionIds().length ? todayDay.title : "Sin promo";
+  const p = PROMOS[day] || promotionById(day);
+  if (!PROMOS[day]) { // promociones de mesa (jueves, combos…): misma advertencia
+    return confirmDialog(`${p.icon} ${p.name} no corresponde a hoy`,
+      `Hoy en Ecuador corresponde: ${todayText}.\n¿Aplicar igualmente esta promoción a este pedido?`, "Sí, aplicar", "danger");
+  }
   return confirmDialog(`${p.icon} ${p.label} no corresponde a hoy`,
-    `Hoy en Ecuador corresponde: ${PROMOS[today] ? PROMOS[today].label : "Sin promo"}.\n¿Aplicar igualmente la promoción de ${p.short.toLowerCase()} a este pedido?`, "Sí, aplicar", "danger");
+    `Hoy en Ecuador corresponde: ${PROMOS[today] ? PROMOS[today].label : todayText}.\n¿Aplicar igualmente la promoción de ${p.short.toLowerCase()} a este pedido?`, "Sí, aplicar", "danger");
 }
 
 /** Botones de PROMOCIÓN DEL DÍA (mismo diseño en mesa y WhatsApp). */

@@ -643,3 +643,14 @@ Los pedidos ya enviados guardan el precio con el que se enviaron. PedidosYa no u
 En el resumen hay dos cargos opcionales: **Envío** y **Desechables** (nombre y monto editables). Ambos se suman al total y aparecen en la imagen del cliente; en el historial se guardan juntos como cargo extra.
 
 Para cambiar precios o productos de la promo, editar `PROMOS` al inicio de `js/whatsapp.js`.
+
+### 19.3 Pestaña PROMOCIONES (v1.8.0, pedidos en mesa)
+Las promociones semanales están en la pestaña **⭐ Promociones** (se quitó la sección que estaba encima del buscador), agrupadas por día:
+- Lunes de quesadillas $2.00 c/u · Martes de burritos clásicos $2.00 c/u · Miércoles de tacos $1.00 c/u (res, pollo, pastor).
+- Jueves de combos: 2 quesadillas $5.00 · 2 burritos clásicos $5.00 · 2 burritos gratinados $6.00 · 3 tacos $5.00 (res, pollo o pastor; precio TOTAL del combo) · Bandeja Carnal $12.00 · Bandejalandia $9.00.
+- La promoción del día queda en verde con "PROMOCIÓN ACTIVA HOY". Las unitarias del día se aplican solas en todas las categorías; los combos se agregan con "AGREGAR COMBO" eligiendo la proteína de cada producto.
+- Promociones de otro día: "SOLICITAR AUTORIZACIÓN" (mesero) o "APLICAR (ADMIN)". Una autorización habilita SÓLO esa promoción en ese pedido (una por pedido).
+- Cocina recibe cada producto del combo por separado con la etiqueta "🎁 COMBO: …" (sin precios). El historial guarda promoción, precio, combo y autorización.
+- Promociones 1–3 del catálogo siguen igual ("OTRAS PROMOCIONES").
+- WhatsApp sigue con su selector lunes–miércoles (sin combos del jueves).
+Para cambiar una promoción: editar `PROMOTIONS` en `js/promos.js` y la misma lista en `tools/promo_rules.py`, luego ejecutar `python3 tools/promo_rules.py database.rules.json` y publicar las reglas.

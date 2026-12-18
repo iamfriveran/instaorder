@@ -221,3 +221,25 @@ Usuarios de prueba: Francisco (Admin), Ana (Admin), Carlos (Mesero). 37/37 compr
 - ✅ Regresión: promos 41/41, selección manual 24/24, 37/37, WhatsApp, desechables, solo imagen, marcar servida, bebidas, usuarios, atajo 🏠, PedidosYa/OCR, ingredientes.
 - [ ] PENDIENTE: probar las reglas de Firebase (database.rules.json) en el proyecto real: el emulador de Firebase no se puede descargar en este entorno. En modo demo se simulan con la misma lógica.
 - [ ] PENDIENTE: probar en teléfonos reales (Android/iPhone).
+
+## v1.8.0 — Pestaña PROMOCIONES centralizada + combos del jueves (18-dic-2026, modo demo, reloj simulado 14–18 dic)
+Configuración: las 9 promociones de js/promos.js coinciden con las de las reglas (ids, días, tipo, precio, productos) y todos los productos existen en el catálogo.
+Pestaña y combos (39/39):
+- ✅ Lunes a viernes: 4 grupos por día, 9 promociones, Promos 1–3 se mantienen; el día de hoy en verde con "PROMOCIÓN ACTIVA HOY" (viernes: ninguno); jueves con 6 promociones; las de otros días tienen su botón (no bloqueado).
+- ✅ Miércoles: Taco Pollo $1.00 en la categoría Tacos (sin entrar a la pestaña); Taco Birria normal.
+- ✅ Jueves: Bandeja Carnal $12 y Bandejalandia $9 en Bandejas; Quesadilla Res sigue $3.75 (el combo no se aplica a productos sueltos).
+- ✅ Combo 3 tacos: selector con 3 filas; AGREGAR deshabilitado hasta completar; se guarda Res×1 + Pollo×2 con el mismo combo, precio total $5 (sin precio unitario). Un taco suelto no se mezcla con el combo.
+- ✅ Resumen agrupa "COMBO: 3 TACOS POR $5.00 · $5.00 en total" sin +/−; combo incompleto (alterado) → "No se puede enviar … incompleto" y no se envía.
+- ✅ Combo 2 gratinados pastor con nota en una unidad ("Sin frejol") + Bandeja Carnal $12 → orden guardada con combo, nota y promoción; cocina muestra "🎁 COMBO: …" sin precios.
+- ✅ RES agotada: la pestaña muestra disponibilidad parcial; en el selector Res deshabilitado; al restablecer vuelve a "Disponible".
+- ✅ Admin aplica Lunes un jueves (confirmación "Hoy corresponde: JUEVES DE COMBOS"): quesadilla $2 sólo en ese pedido; Martes NO queda habilitado; segunda excepción en el mismo pedido bloqueada; otra mesa sin cambios.
+- ✅ Historial igual al día siguiente.
+Autorizaciones con usuarios (18/18), martes, mesero Carlos y Admin Francisco:
+- ✅ Bandeja Carnal del jueves → "AUTORIZACIÓN REQUERIDA" → solicitud PENDING con promo, mesa, mesero, producto y motivo; precio sin cambio mientras espera; mesero no puede aprobarse.
+- ✅ Admin recibe en tiempo real y ve la promoción específica; aprueba → mesero avisado; sólo Bandeja Carnal a $12 (Bandejalandia y combos siguen requiriendo autorización).
+- ✅ Orden con exceptionPromotionId y solicitud CONSUMED; no reutilizable; pedido nuevo vuelve a precios del día.
+- ✅ Rechazo de combo → aviso con motivo, sin combo, borrador intacto. Combo agregado a mano sin autorización → se convierte a precio normal.
+- ✅ WhatsApp sin cambios (lunes–miércoles automáticos, jueves "Sin promo", 2 tacos el miércoles = $2.00).
+- ✅ Regresión: 37/37, WhatsApp, desechables, solo imagen, marcar servida, bebidas, usuarios, atajo 🏠, PedidosYa/OCR (#148), ingredientes.
+- [ ] PENDIENTE: probar database.rules.json en el Firebase real (el emulador no se puede descargar aquí).
+- [ ] PENDIENTE: probar en teléfonos y tablets reales.

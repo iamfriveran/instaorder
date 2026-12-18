@@ -809,3 +809,41 @@ body[data-screen="historial"] { background: var(--cream); }
 .mode-auth .mode-txt b { color: #fff; }
 .mode-auth .mode-txt small { color: #F5D76E; opacity: 1; }
 .mode-auth.has-pending { outline: 3px solid #F5B700; outline-offset: 2px; }
+
+/* ---- v1.8.0 Pestaña PROMOCIONES centralizada + combos ---- */
+.promo-status:empty { display: none; }
+.promo-status { margin: 4px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.promo-today { border: 2px solid var(--wa, #1faa59); background: var(--wa-50, #e3f7ec); color: var(--wa-dark, #128c4a); border-radius: 12px; padding: 8px 12px; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.promo-board { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.pb-day { background: #fff; border-radius: 18px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); border: 2px solid transparent; }
+.pb-day.today { border-color: var(--wa, #1faa59); }
+.pb-day-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 4px 8px; color: var(--purple, #4B2A8A); font-size: .95rem; }
+.pb-active { background: var(--wa, #1faa59); color: #fff; font-weight: 900; font-size: .75rem; letter-spacing: .03em; padding: 4px 10px; border-radius: 999px; }
+.pb-card { border: 2px solid #eee8f5; border-radius: 14px; padding: 10px 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.pb-card.active { border-color: var(--wa, #1faa59); background: #f6fdf9; }
+.pb-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pb-name { font-weight: 900; color: var(--purple, #4B2A8A); }
+.pb-price { color: #E2007A; font-weight: 900; font-size: 1.15rem; white-space: nowrap; }
+.pb-price small { font-size: .75rem; font-weight: 700; }
+.pb-prods { font-size: .85rem; font-weight: 700; }
+.pb-cond { font-size: .8rem; opacity: .75; }
+.pb-av { font-size: .8rem; font-weight: 700; }
+.av-off .pb-av { color: #c0392b; } .av-part .pb-av { color: #8a6500; } .av-ok .pb-av { color: var(--wa-dark, #128c4a); }
+.pb-authd { font-size: .85rem; font-weight: 800; color: var(--wa-dark, #128c4a); }
+.pb-btn { margin-top: 6px; min-height: 48px; font-weight: 900; }
+.pb-auth { background: #2E2A3D; color: #fff; }
+.pb-pending { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #FFF4D6; color: #5a4200; font-weight: 800; }
+.pb-units { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.pb-units .product-card { box-shadow: none; border: 1px solid #eee8f5; }
+.pb-other { margin: 8px 4px; color: var(--purple, #4B2A8A); font-size: .9rem; letter-spacing: .04em; }
+.combo-modal .cp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.combo-modal .cp-n { width: 28px; height: 28px; border-radius: 50%; background: var(--purple, #4B2A8A); color: #fff; display: grid; place-items: center; font-weight: 900; }
+.combo-modal .cp-opt { flex: 1; min-width: 92px; min-height: 44px; border-radius: 12px; border: 2px solid #e5def0; background: #fff; font: inherit; font-weight: 800; font-size: .85rem; cursor: pointer; }
+.combo-modal .cp-opt.on { background: var(--wa, #1faa59); border-color: var(--wa-dark, #128c4a); color: #fff; }
+.combo-modal .cp-opt:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+.combo-group { border: 2px dashed #E2007A; border-radius: 14px; padding: 4px 6px; margin: 8px 0; }
+.combo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 900; color: #B0005F; padding: 6px 4px; }
+.combo-head span { color: #E2007A; }
+.combo-head .tool { margin-left: auto; }
+.k-combo { display: inline-block; margin-top: 3px; padding: 2px 8px; border-radius: 8px; background: #FDE4F1; color: #B0005F; font-weight: 800; font-size: .8rem; }
+.k-combo-price { font-size: .8rem; font-weight: 700; color: #B0005F; }
