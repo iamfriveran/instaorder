@@ -243,3 +243,9 @@ Autorizaciones con usuarios (18/18), martes, mesero Carlos y Admin Francisco:
 - ✅ Regresión: 37/37, WhatsApp, desechables, solo imagen, marcar servida, bebidas, usuarios, atajo 🏠, PedidosYa/OCR (#148), ingredientes.
 - [ ] PENDIENTE: probar database.rules.json en el Firebase real (el emulador no se puede descargar aquí).
 - [ ] PENDIENTE: probar en teléfonos y tablets reales.
+
+## v1.8.1 — Pestaña PROMOCIONES en laptop/tablet (18-dic-2026)
+- ✅ "OTRAS PROMOCIONES" → "PROMOCIONES TODA LA SEMANA".
+- ✅ Laptop (1366 px): lunes, martes y miércoles en 3 columnas; jueves a todo el ancho con sus 6 promociones en cuadrícula; promociones de toda la semana debajo.
+- ✅ Tablet (1024 px): 2 columnas; teléfono (390 px): sin cambios (una columna).
+- ✅ Regresión pestaña/combos 39/39.

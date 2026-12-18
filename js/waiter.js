@@ -231,9 +231,9 @@ function promoBoardHtml(d) {
   const day = (g) => {
     const promos = PROMOTIONS.filter((p) => p.day === g.day && p.status === "active");
     const isToday = promos.some((p) => today.includes(p.id));
-    return `<section class="pb-day ${isToday ? "today" : ""}">
+    return `<section class="pb-day ${isToday ? "today" : ""} ${promos.length > 2 ? "pb-wide" : ""}">
       <div class="pb-day-head"><span><b>${esc(g.name.toUpperCase())}</b> · ${esc(g.title)}</span>${isToday ? `<span class="pb-active">PROMOCIÓN ACTIVA HOY</span>` : ""}</div>
-      ${promos.map((p) => {
+      <div class="pb-cards">${promos.map((p) => {
         const active = today.includes(p.id) || auth?.promoId === p.id;
         const av = promoAvailability(p);
         const names = p.ids.map((id) => productById(id)?.name || id).join(" · ");
@@ -251,7 +251,7 @@ function promoBoardHtml(d) {
           ${auth?.promoId === p.id && !today.includes(p.id) ? `<div class="pb-authd">✅ Autorizada para este pedido por ${esc(auth.byName || "")}</div>` : ""}
           ${action}
         </article>`;
-      }).join("")}
+      }).join("")}</div>
     </section>`;
   };
   return `<div class="promo-board">${PROMO_DAYS.map(day).join("")}</div>`;
@@ -670,7 +670,7 @@ function renderProducts() {
   prods = q ? prods.filter((p) => { const t = normalize(p.name + " " + (p.description || "")); return words.every((x) => t.includes(x)); })
     : prods.filter((p) => p.categoryId === ui.category);
   // Pestaña PROMOCIONES: promociones semanales por día + promociones del catálogo.
-  const board = !q && ui.category === "promociones" ? promoBoardHtml(d) + (prods.length ? `<h4 class="pb-other">OTRAS PROMOCIONES</h4>` : "") : "";
+  const board = !q && ui.category === "promociones" ? promoBoardHtml(d) + (prods.length ? `<h4 class="pb-other">PROMOCIONES TODA LA SEMANA</h4>` : "") : "";
   if (!prods.length && !board) { el.innerHTML = `<p class="empty">No se encontraron productos.</p>`; return; }
   el.innerHTML = board + prods.map((p) => productCardHtml(p, d)).join("");
 }

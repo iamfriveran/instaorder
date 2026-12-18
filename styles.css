@@ -847,3 +847,16 @@ body[data-screen="historial"] { background: var(--cream); }
 .combo-head .tool { margin-left: auto; }
 .k-combo { display: inline-block; margin-top: 3px; padding: 2px 8px; border-radius: 8px; background: #FDE4F1; color: #B0005F; font-weight: 800; font-size: .8rem; }
 .k-combo-price { font-size: .8rem; font-weight: 700; color: #B0005F; }
+
+/* ---- v1.8.1 Pestaña PROMOCIONES en pantallas anchas (laptop/tablet) ---- */
+.product-list > .promo-board, .product-list > .pb-other { grid-column: 1 / -1; }
+@media (min-width: 760px) {
+  .promo-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .pb-day.pb-wide { grid-column: 1 / -1; }            /* el jueves (6 promos) ocupa todo el ancho */
+  .pb-day.pb-wide .pb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .pb-day.pb-wide .pb-card { margin-top: 0; }
+  .pb-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .promo-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
