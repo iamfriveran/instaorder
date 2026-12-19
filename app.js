@@ -31,7 +31,7 @@ import { AuthorizationsScreen, startPromoAuthAlerts, pendingRequests } from "./j
 import { showLogin, watchMyProfile } from "./js/auth.js";
 import { initInstall, installButtonHtml, startInstall, onInstallChange, HelpScreen } from "./js/install.js";
 
-export const APP_VERSION = "1.9.0";
+export const APP_VERSION = "1.9.1";
 
 /* ------------------------------------------------------------------ */
 /* Pantalla de inicio                                                  */

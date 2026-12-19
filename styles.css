@@ -860,3 +860,8 @@ body[data-screen="historial"] { background: var(--cream); }
 @media (min-width: 1200px) {
   .promo-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ---- v1.9.1 Volver a PROMOCIONES ---- */
+.product-list > .pb-back { grid-column: 1 / -1; }
+.pb-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 10px 18px; border: 0; border-radius: 999px;
+  background: var(--purple, #4B2A8A); color: #fff; font: inherit; font-weight: 900; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.2); }

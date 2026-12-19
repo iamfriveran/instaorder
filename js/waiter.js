@@ -240,7 +240,7 @@ function promoBoardHtml(d) {
         if (active && p.type === "combo") action = `<button class="btn btn-primary pb-btn" data-action="combo-add" data-promo="${esc(p.id)}" ${av.cls === "off" ? "disabled" : ""}>➕ AGREGAR COMBO</button>`;
         else if (active && p.ids.length > 4) {
           const c0 = categoryById(productById(p.ids[0])?.categoryId);
-          action = `<button class="btn btn-primary pb-btn" data-action="cat" data-id="${esc(c0?.id || "")}">${esc(c0?.icon || "")} VER LOS ${p.ids.length} ${esc((c0?.name || "productos").toUpperCase())} A ${money2(p.price)}</button>`;
+          action = `<button class="btn btn-primary pb-btn" data-action="promo-goto-cat" data-id="${esc(c0?.id || "")}">${esc(c0?.icon || "")} VER LOS ${p.ids.length} ${esc((c0?.name || "productos").toUpperCase())} A ${money2(p.price)}</button>`;
         }
         else if (active) action = `<div class="pb-units">${p.ids.map((id) => productById(id)).filter(Boolean).map((x) => productCardHtml(x, d)).join("")}</div>`;
         else if (pend === p.id) action = `<div class="pb-pending">⏳ Solicitud pendiente de aprobación</div>`;
@@ -675,7 +675,10 @@ function renderProducts() {
   // Pestaña PROMOCIONES: promociones semanales por día + promociones del catálogo.
   const board = !q && ui.category === "promociones" ? promoBoardHtml(d) + (prods.length ? `<h4 class="pb-other">PROMOCIONES TODA LA SEMANA</h4>` : "") : "";
   if (!prods.length && !board) { el.innerHTML = `<p class="empty">No se encontraron productos.</p>`; return; }
-  el.innerHTML = board + prods.map((p) => productCardHtml(p, d)).join("");
+  // Llegó desde una promoción ("VER LOS 16 CÓCTELES…"): botón claro para volver a la pestaña.
+  const back = ui.fromPromo && ui.category !== "promociones" && !q
+    ? `<button class="pb-back" data-action="go-promos">← Volver a PROMOCIONES</button>` : "";
+  el.innerHTML = back + board + prods.map((p) => productCardHtml(p, d)).join("");
 }
 
 function renderOrderBar() {
@@ -1119,7 +1122,8 @@ async function onClick(e) {
       break;
     }
     case "open-table": go(`mesero/mesa/${b.dataset.table}`); break;
-    case "cat": ui.category = b.dataset.id; ui.search = ""; const s = $("[data-input=search]", root); if (s) s.value = ""; renderCats(); renderProducts(); $("#product-list", root)?.scrollTo?.(0, 0); scrollToToday(); break;
+    case "promo-goto-cat": ui.category = b.dataset.id; ui.search = ""; ui.fromPromo = true; { const sx = $("[data-input=search]", root); if (sx) sx.value = ""; } renderCats(); renderProducts(); window.scrollTo({ top: 0, behavior: "smooth" }); break;
+    case "cat": ui.fromPromo = false; ui.category = b.dataset.id; ui.search = ""; const s = $("[data-input=search]", root); if (s) s.value = ""; renderCats(); renderProducts(); $("#product-list", root)?.scrollTo?.(0, 0); scrollToToday(); break;
     case "add": changeQty(b.dataset.pid, +1); break;
     case "dec": changeQty(b.dataset.pid, -1); break;
     case "review": go(`mesero/mesa/${ui.table}/resumen`); break;
@@ -1159,7 +1163,7 @@ async function onClick(e) {
     case "mark-served": markServed(b.dataset.id); break;
     case "promo-request": requestPromo(b.dataset.promo); break;
     case "combo-add": addCombo(b.dataset.promo); break;
-    case "go-promos": ui.category = "promociones"; ui.search = ""; { const sx = $("[data-input=search]", root); if (sx) sx.value = ""; } renderCats(); renderProducts(); scrollToToday(); break;
+    case "go-promos": ui.fromPromo = false; ui.category = "promociones"; ui.search = ""; { const sx = $("[data-input=search]", root); if (sx) sx.value = ""; } renderCats(); renderProducts(); scrollToToday(); break;
     case "combo-del": {
       const d = draftFor(ui.table);
       const lines = d.items.filter((x) => x.comboId === b.dataset.combo);

@@ -259,3 +259,9 @@ Autorizaciones con usuarios (18/18), martes, mesero Carlos y Admin Francisco:
 - ✅ Jueves: cócteles normales; Admin aplica "Cócteles" del viernes sólo a ese pedido (Cantarito sigue normal). Sábado: Cantarito normal.
 - ✅ Laptop: la tarjeta de cócteles muestra "VER LOS 16 CÓCTELES A $3.00" (lleva a la categoría) en vez de 16 tarjetas.
 - ✅ Regresión: pestaña/combos 39/39, autorizaciones 18/18, 37/37, WhatsApp por día, WhatsApp, desechables, marcar servida, bebidas, usuarios, atajo 🏠, PedidosYa/OCR, ingredientes.
+
+## v1.9.1 — Botón "← Volver a PROMOCIONES" (18-dic-2026)
+- ✅ Desde "VER LOS 16 CÓCTELES A $3.00" se abre Cócteles con el botón "← Volver a PROMOCIONES" arriba (laptop y teléfono).
+- ✅ El botón regresa a la pestaña (5 días) y desde ahí se puede agregar el Cantarito.
+- ✅ Si el mesero elige otra categoría a mano, el botón desaparece.
+- ✅ Regresión viernes 16/16 y pestaña/combos 39/39.
