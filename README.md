@@ -651,6 +651,7 @@ Las promociones semanales están en la pestaña **⭐ Promociones** (se quitó l
 - La promoción del día queda en verde con "PROMOCIÓN ACTIVA HOY". Las unitarias del día se aplican solas en todas las categorías; los combos se agregan con "AGREGAR COMBO" eligiendo la proteína de cada producto.
 - Promociones de otro día: "SOLICITAR AUTORIZACIÓN" (mesero) o "APLICAR (ADMIN)". Una autorización habilita SÓLO esa promoción en ese pedido (una por pedido).
 - Cocina recibe cada producto del combo por separado con la etiqueta "🎁 COMBO: …" (sin precios). El historial guarda promoción, precio, combo y autorización.
-- Promociones 1–3 del catálogo siguen igual ("OTRAS PROMOCIONES").
+- Viernes de bebidas (v1.9.0): Cantarito $3.00 c/u (no medio cántaro ni cántaro entero) · los 16 cócteles $3.00 c/u · 2 Micheladas Pilsener por $5.00 (combo). Las bebidas siguen sin ir a cocina; se ven en "Bebidas para servir" con su promoción.
+- Promociones 1–3 del catálogo siguen igual ("PROMOCIONES TODA LA SEMANA").
 - WhatsApp sigue con su selector lunes–miércoles (sin combos del jueves).
 Para cambiar una promoción: editar `PROMOTIONS` en `js/promos.js` y la misma lista en `tools/promo_rules.py`, luego ejecutar `python3 tools/promo_rules.py database.rules.json` y publicar las reglas.

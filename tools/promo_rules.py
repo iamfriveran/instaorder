@@ -6,6 +6,8 @@ Q3=["p-quesadilla-res","p-quesadilla-pollo","p-quesadilla-pastor"]
 BC3=["p-burrito-clasico-res","p-burrito-clasico-pollo","p-burrito-clasico-pastor"]
 BG3=["p-burrito-gratinado-res","p-burrito-gratinado-pollo","p-burrito-gratinado-pastor"]
 T3=["p-taco-carne-de-res","p-taco-pollo","p-taco-al-pastor"]
+COCTELES=["p-frozen-para-ninos","p-mexican-flag","p-ronchata","p-margarita-jamaiquina","p-fizzy-mango","p-mojituna-azteca",
+  "p-canequila","p-mojito","p-pina-colada","p-cuba-libre","p-daiquiri","p-tequila-sunrise","p-laguna-azul","p-margarita","p-la-catrina","p-morir-sonando"]
 PROMOTIONS=[
  dict(id="mon",day=1,type="unit",price=2,ids=Q3),
  dict(id="tue",day=2,type="unit",price=2,ids=BC3),
@@ -16,9 +18,12 @@ PROMOTIONS=[
  dict(id="thu-3tacos",day=4,type="combo",quantity=3,price=5,ids=T3),
  dict(id="thu-bandeja-carnal",day=4,type="unit",price=12,ids=["p-bandeja-carnal"]),
  dict(id="thu-bandejalandia",day=4,type="unit",price=9,ids=["p-bandejalandia"]),
+ dict(id="fri-cantarito",day=5,type="unit",price=3,ids=["p-cantarito"]),
+ dict(id="fri-cocteles",day=5,type="unit",price=3,ids=COCTELES),
+ dict(id="fri-2micheladas",day=5,type="combo",quantity=2,price=5,ids=["p-michelada-pilsener"]),
 ]
 W="((now - 18000000) % 604800000)"   # 0 = jueves 00:00 Ecuador
-DAYRANGE={4:(0,1),1:(4,5),2:(5,6),3:(6,7)}  # día → [inicio, fin) en días desde el jueves
+DAYRANGE={4:(0,1),5:(1,2),1:(4,5),2:(5,6),3:(6,7)}  # día → [inicio, fin) en días desde el jueves
 def in_day(d): a,b=DAYRANGE[d]; return f"({W} >= {a*86400000} && {W} < {b*86400000})"
 def one_of(expr, vals): return "(" + " || ".join(f"{expr} === '{v}'" for v in vals) + ")"
 

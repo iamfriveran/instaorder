@@ -249,3 +249,13 @@ Autorizaciones con usuarios (18/18), martes, mesero Carlos y Admin Francisco:
 - ✅ Laptop (1366 px): lunes, martes y miércoles en 3 columnas; jueves a todo el ancho con sus 6 promociones en cuadrícula; promociones de toda la semana debajo.
 - ✅ Tablet (1024 px): 2 columnas; teléfono (390 px): sin cambios (una columna).
 - ✅ Regresión pestaña/combos 39/39.
+
+## v1.9.0 — Promoción de los viernes (18-dic-2026, modo demo, reloj simulado)
+- ✅ Configuración app = reglas (12 promociones).
+- ✅ Viernes: grupo "VIERNES DE BEBIDAS" en verde con PROMOCIÓN ACTIVA HOY y 3 promociones; aviso "sólo mayores de edad".
+- ✅ Cantarito $3.00; Medio Cántaro, Cántaro Entero y Sorbete normales. Los 16 cócteles $3.00 (incluido Frozen para Niños). Micheladas sin precio unitario de promo; combo 2 Pilsener por $5.00 (selector sólo Pilsener).
+- ✅ Resumen: sección BEBIDAS con el combo ($5.00 en total) y Cantarito $3.00; sólo bebidas → no se envía nada a cocina ni a Firebase; la lista "Bebidas para servir" conserva la promoción/combo.
+- ✅ Pedido mixto: a cocina sólo va el taco (precio normal).
+- ✅ Jueves: cócteles normales; Admin aplica "Cócteles" del viernes sólo a ese pedido (Cantarito sigue normal). Sábado: Cantarito normal.
+- ✅ Laptop: la tarjeta de cócteles muestra "VER LOS 16 CÓCTELES A $3.00" (lleva a la categoría) en vez de 16 tarjetas.
+- ✅ Regresión: pestaña/combos 39/39, autorizaciones 18/18, 37/37, WhatsApp por día, WhatsApp, desechables, marcar servida, bebidas, usuarios, atajo 🏠, PedidosYa/OCR, ingredientes.

@@ -33,7 +33,7 @@ export const dayNameOf = (key) => { const [y, m, d] = String(key).split("-").map
 export const promoLabel = (id) => {
   const p = promotionById(id);
   if (!p) return "Sin promo";
-  return p.type === "combo" || p.day === 4 ? `${p.short} — ${p.title} por $${p.price.toFixed(2)}${p.type === "combo" ? " en total" : ""}` : `${p.short} — ${p.title} a $${p.price.toFixed(2)}`;
+  return p.type === "combo" || p.day >= 4 ? `${p.short} — ${p.title} por $${p.price.toFixed(2)}${p.type === "combo" ? " en total" : ""}` : `${p.short} — ${p.title} a $${p.price.toFixed(2)}`;
 };
 
 /**
@@ -50,6 +50,8 @@ const Q3 = ["p-quesadilla-res", "p-quesadilla-pollo", "p-quesadilla-pastor"];
 const BC3 = ["p-burrito-clasico-res", "p-burrito-clasico-pollo", "p-burrito-clasico-pastor"];
 const BG3 = ["p-burrito-gratinado-res", "p-burrito-gratinado-pollo", "p-burrito-gratinado-pastor"];
 const T3 = ["p-taco-carne-de-res", "p-taco-pollo", "p-taco-al-pastor"];
+const COCTELES = ["p-frozen-para-ninos", "p-mexican-flag", "p-ronchata", "p-margarita-jamaiquina", "p-fizzy-mango", "p-mojituna-azteca",
+  "p-canequila", "p-mojito", "p-pina-colada", "p-cuba-libre", "p-daiquiri", "p-tequila-sunrise", "p-laguna-azul", "p-margarita", "p-la-catrina", "p-morir-sonando"];
 export const PROMOTIONS = [
   { id: "mon", day: 1, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🧀",
     name: "LUNES DE QUESADILLAS", label: "Lunes de Quesadilla", short: "Lunes", title: "Quesadillas", price: 2, ids: Q3,
@@ -78,12 +80,23 @@ export const PROMOTIONS = [
   { id: "thu-bandejalandia", day: 4, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🍱",
     name: "BANDEJALANDIA A $9.00", short: "Jueves", title: "Bandejalandia", price: 9, ids: ["p-bandejalandia"],
     conditions: "Bandejalandia con su composición normal del catálogo. Precio por bandeja." },
+  // Viernes: bebidas (estación mesero, no van a cocina). Bebidas con alcohol sólo para mayores de edad.
+  { id: "fri-cantarito", day: 5, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🏺",
+    name: "CANTARITO A $3.00", short: "Viernes", title: "Cantarito", price: 3, ids: ["p-cantarito"],
+    conditions: "Precio por unidad. Sólo Cantarito (no medio cántaro ni cántaro entero). Bebida con alcohol: sólo mayores de edad." },
+  { id: "fri-cocteles", day: 5, type: "unit", status: "active", requiresAuthorizationOffDay: true, icon: "🍹",
+    name: "CÓCTELES A $3.00", short: "Viernes", title: "Cócteles", price: 3, ids: COCTELES,
+    conditions: "Precio por unidad. Todos los cócteles. Los que llevan alcohol: sólo mayores de edad." },
+  { id: "fri-2micheladas", day: 5, type: "combo", status: "active", requiresAuthorizationOffDay: true, icon: "🍺",
+    name: "2 MICHELADAS PILSENER POR $5.00", short: "Viernes", title: "2 micheladas Pilsener", quantity: 2, price: 5, ids: ["p-michelada-pilsener"],
+    conditions: "Combo de 2 Micheladas Pilsener. $5.00 en total. Bebida con alcohol: sólo mayores de edad." },
 ];
 export const PROMO_DAYS = [
   { day: 1, name: "Lunes", title: "LUNES DE QUESADILLAS" },
   { day: 2, name: "Martes", title: "MARTES DE BURRITOS CLÁSICOS" },
   { day: 3, name: "Miércoles", title: "MIÉRCOLES DE TACOS" },
   { day: 4, name: "Jueves", title: "JUEVES DE COMBOS" },
+  { day: 5, name: "Viernes", title: "VIERNES DE BEBIDAS" },
 ];
 export const promotionById = (id) => PROMOTIONS.find((p) => p.id === id) || null;
 /** Promociones activas HOY en Ecuador (ids). */

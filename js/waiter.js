@@ -67,7 +67,7 @@ export function isDrink(item) {
 }
 
 function itemsText(items) {
-  return items.map((i) => `${i.quantity}× ${esc(i.productName)}${i.notes ? ` <em>(${esc(i.notes)})</em>` : ""}`).join(" · ");
+  return items.map((i) => `${i.quantity}× ${esc(i.productName)}${i.comboName ? ` <small>🎁 ${esc(i.comboName)}</small>` : i.promotionName ? ` <small>🎉 promo</small>` : ""}${i.notes ? ` <em>(${esc(i.notes)})</em>` : ""}`).join(" · ");
 }
 
 /* ------------------------------------------------------------------ */
@@ -178,7 +178,6 @@ function ensurePromo(table) {
   const act = activePromoIds(d);
   const changes = [];
   for (const it of d.items || []) {
-    if (isDrink(it)) continue;
     if (it.comboId) {
       if (act.includes(it.promotionId)) continue;
       // Combo que ya no es válido (cambió el día o se anuló la autorización): vuelve a precio normal.
@@ -239,6 +238,10 @@ function promoBoardHtml(d) {
         const names = p.ids.map((id) => productById(id)?.name || id).join(" · ");
         let action;
         if (active && p.type === "combo") action = `<button class="btn btn-primary pb-btn" data-action="combo-add" data-promo="${esc(p.id)}" ${av.cls === "off" ? "disabled" : ""}>➕ AGREGAR COMBO</button>`;
+        else if (active && p.ids.length > 4) {
+          const c0 = categoryById(productById(p.ids[0])?.categoryId);
+          action = `<button class="btn btn-primary pb-btn" data-action="cat" data-id="${esc(c0?.id || "")}">${esc(c0?.icon || "")} VER LOS ${p.ids.length} ${esc((c0?.name || "productos").toUpperCase())} A ${money2(p.price)}</button>`;
+        }
         else if (active) action = `<div class="pb-units">${p.ids.map((id) => productById(id)).filter(Boolean).map((x) => productCardHtml(x, d)).join("")}</div>`;
         else if (pend === p.id) action = `<div class="pb-pending">⏳ Solicitud pendiente de aprobación</div>`;
         else action = `<button class="btn pb-btn pb-auth" data-action="promo-request" data-promo="${esc(p.id)}">${admin ? "🛡️ APLICAR (ADMIN)" : "🛡️ SOLICITAR AUTORIZACIÓN"}</button>`;
@@ -696,10 +699,10 @@ function changeQty(productId, delta) {
     if (line) line.quantity += 1;
     else {
       const drink = isDrink({ productId: p.id, category: categoryById(p.categoryId)?.name || "" });
-      const up = drink ? null : unitPromo(p.id, d);
+      const up = unitPromo(p.id, d); // también bebidas (viernes)
       d.items.push({
         productId: p.id, productName: p.name, category: categoryById(p.categoryId)?.name || "",
-        referencePrice: drink ? (p.referencePrice ?? null) : (linePrice(p.id, d) ?? null),
+        referencePrice: linePrice(p.id, d) ?? null,
         ...(up ? { promotionId: up.id, promotionName: up.name } : {}), quantity: 1, notes: "",
       });
     }
@@ -773,7 +776,7 @@ function renderLines() {
         <div class="line-qty">${it.quantity} ×</div>
         <div class="line-name">${esc(it.productName)}
           ${lineDesc(it) ? `<div class="line-desc">${esc(lineDesc(it))}</div>` : ""}
-          ${!it.comboId && it.promotionId && !isDrink(it) ? `<div class="line-promo">🎉 ${esc(it.promotionName || "Promo")} · ${fmtRefPrice(it.referencePrice)} c/u <s>Ref. ${fmtRefPrice(basePrice(it.productId))}</s></div>` : ""}
+          ${!it.comboId && it.promotionId ? `<div class="line-promo">🎉 ${esc(it.promotionName || "Promo")} · ${fmtRefPrice(it.referencePrice)} c/u <s>Ref. ${fmtRefPrice(basePrice(it.productId))}</s></div>` : ""}
           ${it.notes ? `<div class="line-note">📝 ${esc(it.notes)}</div>` : ""}</div>
         ${it.comboId ? "" : `<div class="line-ctl">
           <button class="qbtn sm" data-action="ldec" data-i="${i}" aria-label="Quitar uno">−</button>
@@ -795,19 +798,21 @@ function renderLines() {
   const food = d.items.map((it, i) => [it, i]).filter(([it]) => !isDrink(it));
   const drinks = d.items.map((it, i) => [it, i]).filter(([it]) => isDrink(it));
   // Combos agrupados bajo su nombre (precio total del combo, no por unidad).
-  const seen = new Set();
-  const foodHtml = food.map(([it, i]) => {
-    if (!it.comboId) return lineHtml(it, i);
-    if (seen.has(it.comboId)) return "";
-    seen.add(it.comboId);
-    const lines = food.filter(([x]) => x.comboId === it.comboId);
-    return `<div class="combo-group"><div class="combo-head">🎁 COMBO: ${esc(it.comboName)} <span>${fmtRefPrice(it.comboPrice)} en total</span>
-      <button class="tool danger" data-action="combo-del" data-combo="${esc(it.comboId)}">🗑 Quitar combo</button></div>
-      ${lines.map(([x, k]) => lineHtml(x, k)).join("")}</div>`;
-  }).join("");
+  const grouped = (list) => {
+    const seen = new Set();
+    return list.map(([it, i]) => {
+      if (!it.comboId) return lineHtml(it, i);
+      if (seen.has(it.comboId)) return "";
+      seen.add(it.comboId);
+      const lines = list.filter(([x]) => x.comboId === it.comboId);
+      return `<div class="combo-group"><div class="combo-head">🎁 COMBO: ${esc(it.comboName)} <span>${fmtRefPrice(it.comboPrice)} en total</span>
+        <button class="tool danger" data-action="combo-del" data-combo="${esc(it.comboId)}">🗑 Quitar combo</button></div>
+        ${lines.map(([x, k]) => lineHtml(x, k)).join("")}</div>`;
+    }).join("");
+  };
   el.innerHTML =
-    (food.length ? `<div class="group-head group-kitchen">🍳 VA A COCINA</div>` + foodHtml : "")
-    + (drinks.length ? `<div class="group-head group-drinks">🥤 BEBIDAS — NO VAN A COCINA · las sirves tú</div>` + drinks.map(([it, i]) => lineHtml(it, i)).join("") : "");
+    (food.length ? `<div class="group-head group-kitchen">🍳 VA A COCINA</div>` + grouped(food) : "")
+    + (drinks.length ? `<div class="group-head group-drinks">🥤 BEBIDAS — NO VAN A COCINA · las sirves tú</div>` + grouped(drinks) : "");
 }
 
 function editLine(i, fn) {
@@ -876,12 +881,14 @@ async function sendDraft(btn) {
     if (drinks.length) {
       addDrinks({
         table, waiterId: waiter.id, waiterName: waiter.name,
-        items: drinks.map((i) => ({ productId: i.productId, productName: i.productName, quantity: i.quantity, notes: i.notes || "" })),
+        items: drinks.map((i) => ({ productId: i.productId, productName: i.productName, quantity: i.quantity, notes: i.notes || "",
+          ...(i.promotionName ? { promotionName: i.promotionName } : {}), ...(i.comboName ? { comboName: i.comboName } : {}) })),
       });
     }
     ui.lastDrinks = drinks.length ? { table, items: drinks } : null;
     if (!toKitchen) {
-      if (d.promoAuth?.requestId) dataService.cancelPromoRequest(d.promoAuth.requestId, waiter).catch(() => {}); // sin comida: la autorización no se usa
+      // Sin comida: si la autorización no se usó en ninguna bebida, se anula; si se usó, queda registrada como aprobada.
+      { const pa = normAuth(d.promoAuth); if (pa?.requestId && !d.items.some((i) => i.promotionId === pa.promoId)) dataService.cancelPromoRequest(pa.requestId, waiter).catch(() => {}); }
       ui.freshDraftId = null; clearDraft(table);
       go(`mesero/enviado/bebidas`, { replace: true });
       return;
